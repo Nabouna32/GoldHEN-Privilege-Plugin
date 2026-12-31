@@ -1,21 +1,55 @@
-# GoldHEN auto-jailbreak research prototype (PS4 11.00)
+# Prototype de sondes GoldHEN pour PS4 11.00
 
-This repository contains an experimental, opt-in prototype and two diagnostic probes. It is **not yet a verified universal privilege grant**.
+Ce dépôt contient un plugin PRX expérimental et deux sondes homebrew. Le but est de comparer l'accès à un fichier témoin avant et après l'appel de jailbreak GoldHEN dans le processus concerné.
 
-## Goal
-Test whether a GoldHEN PRX loaded for a title can change the security context of the process that actually loads it, and compare that result against two homebrew probes:
-- `probe_plain`: does not call GoldHEN syscall 500.
-- `probe_sdk`: explicitly calls the documented GoldHEN jailbreak command.
+## Comportement des binaires
 
-## Important scope limitation
-GoldHEN's public plugin loader documents loading PRX plugins for titles, including a `[default]` section. The SDK's command 2 is a jailbreak request made by the calling process; it does not, by itself, elevate every unrelated process on the console. This prototype must be tested per app type/title. Do not assume system apps, background services, or every homebrew process are covered.
+- `probe_plain` n'appelle pas le syscall GoldHEN 500.
+- `probe_sdk` appelle `sys_sdk_jailbreak` depuis son propre processus.
+- `gh_auto_jailbreak.prx` appelle `sys_sdk_jailbreak` quand GoldHEN charge le plugin dans un titre.
 
-## Safety / test protocol
-1. Build on a machine with OpenOrbis PS4 Toolchain and GoldHEN Plugin SDK installed.
-2. Start with a disposable homebrew test app and a harmless test file in an app-owned location.
-3. Compare the same checks with the plugin disabled and enabled.
-4. Record syscall return codes, `open()` results and `errno`; never treat a successful read of a normal app-accessible file as proof of sandbox escape.
-5. Keep the existing PS4-Kit GoldHEN startup integration intact; this repo is a separate experiment.
+Les deux sondes lisent `/data/GoldHEN/plugins/.gh_probe_canary` et écrivent leur rapport dans `/data/gh_probe_plain.txt` ou `/data/gh_probe_sdk.txt`. Un retour réussi sur un fichier accessible normalement ne prouve pas une sortie de sandbox.
 
-## Status
-Source scaffolding only until built with the exact installed SDK/toolchain and exercised on firmware 11.00. No prebuilt PRX or PKG is claimed here.
+## Compilation dans WSL
+
+La compilation utilise le SDK exporté de PS4-Kit, LLVM 23.1.8, le GoldHEN Plugin SDK, `create-fself`, `create-gp4` et `PkgTool.Core`. Aucun artefact précompilé n'est stocké dans Git.
+
+Définir les chemins des outils déjà installés, puis lancer `make` :
+
+```bash
+export PS4_KIT_SDK="$HOME/dev/toolchains/ps4-kit"
+export GOLDHEN_SDK="/mnt/c/dev/tools/GoldHEN_Plugins_SDK"
+export PKGTOOL="$HOME/dev/build/goldhen-probes/tools/pkgtool-fixed/PkgTool.Core"
+export CREATE_GP4="$HOME/dev/build/goldhen-probes/tools/bin/linux/create-gp4"
+export CREATE_FSELF="$HOME/dev/build/host-tools/bin/create-fself"
+export PATH="$HOME/dev/toolchains/llvm-23.1.8/bin:$HOME/dev/build/host-tools/bin:$PATH"
+
+make
+```
+
+Les commandes ciblées sont `make probes` et `make plugin`. Les fichiers générés se trouvent dans `bin/goldhen-probes/` :
+
+| Artefact | Emplacement |
+| --- | --- |
+| PKG sans appel de jailbreak | `packages/IV0000-GHPR00001_00-GHPRPLAIN0000000.pkg` |
+| PKG avec appel du SDK GoldHEN | `packages/IV0000-GHPR00002_00-GHPRSDK000000000.pkg` |
+| Plugin GoldHEN | `plugins/gh_auto_jailbreak.prx` |
+
+## Essai sur console
+
+Le résultat de compilation et la validation structurelle de PkgTool ne prouvent pas que les binaires démarrent sur PS4. Aucun résultat de lancement réel n'est encore enregistré.
+
+1. Installer les deux PKG et créer un fichier témoin avec un contenu distinct à `/data/GoldHEN/plugins/.gh_probe_canary`.
+2. Lancer `GHPR00001` avec le plugin désactivé et relever le rapport et les lignes klog.
+3. Configurer le plugin uniquement dans la section `[GHPR00001]` de `plugins.ini`, puis relancer `GHPR00001` et relever les mêmes valeurs.
+4. Lancer `GHPR00002` sans plugin pour observer l'appel explicite du SDK dans la sonde.
+5. Comparer les retours du syscall, `open()`, `errno` et le contenu du rapport.
+
+Ne pas placer ce plugin dans la section globale `[default]` : le test doit rester limité à l'application homebrew de sonde. Le plugin agit dans le processus où GoldHEN le charge; il ne démontre pas à lui seul l'élévation d'autres applications ou services.
+
+## État actuel
+
+- 🟢 Les deux sondes ont été compilées et empaquetées sous WSL avec PS4-Kit.
+- 🟢 PkgTool valide les deux PKG et peut en extraire leur contenu.
+- 🟢 Le PRX a été compilé et créé avec `create-fself`.
+- ⚪ Démarrage des PKG et comportement du plugin sur PS4 11.00 : à vérifier.
