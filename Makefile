@@ -3,4 +3,4 @@
 all: probes
 
 probes:
-	./scripts/build-probes.sh
+	bash ./scripts/build-probes.sh
