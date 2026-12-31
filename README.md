@@ -1,21 +1,25 @@
-# GoldHEN auto-jailbreak research prototype (PS4 11.00)
+# Sondes GoldHEN et PS4-Kit pour PS4 11.00
 
-This repository contains an experimental, opt-in prototype and two diagnostic probes. It is **not yet a verified universal privilege grant**.
+Ce dépôt compare les runtimes PS4-Kit startup Off et On, puis documente le test séparé du PRX GoldHEN qui exécute le syscall 500 dans un processus cible.
 
-## Goal
-Test whether a GoldHEN PRX loaded for a title can change the security context of the process that actually loads it, and compare that result against two homebrew probes:
-- `probe_plain`: does not call GoldHEN syscall 500.
-- `probe_sdk`: explicitly calls the documented GoldHEN jailbreak command.
+## Comparaison des PKG
 
-## Important scope limitation
-GoldHEN's public plugin loader documents loading PRX plugins for titles, including a `[default]` section. The SDK's command 2 is a jailbreak request made by the calling process; it does not, by itself, elevate every unrelated process on the console. This prototype must be tested per app type/title. Do not assume system apps, background services, or every homebrew process are covered.
+| PKG | Runtime PS4-Kit | Rapport sur la PS4 |
+|---|---|---|
+| GHPR00001 | `--goldhen-startup off` | `/data/gh_probe_startup_off.txt` |
+| GHPR00002 | `--goldhen-startup on` | `/data/gh_probe_startup_on.txt` |
 
-## Safety / test protocol
-1. Build on a machine with OpenOrbis PS4 Toolchain and GoldHEN Plugin SDK installed.
-2. Start with a disposable homebrew test app and a harmless test file in an app-owned location.
-3. Compare the same checks with the plugin disabled and enabled.
-4. Record syscall return codes, `open()` results and `errno`; never treat a successful read of a normal app-accessible file as proof of sandbox escape.
-5. Keep the existing PS4-Kit GoldHEN startup integration intact; this repo is a separate experiment.
+Les rapports initiaux Off/On n’ont pas montré de différence d’accès. Ensuite, le PRX GoldHEN a été chargé dans GHPR00001 : klog `jailbreak_rc=0`; la sonde a relevé UID/EUID/GID/EGID=0, vu `/mnt/usb0` et lu le fichier témoin. La PS4 a ensuite été configurée pour charger le PRX depuis `[default]`. Les autres titres restent à confirmer par leurs klogs.
 
-## Status
-Source scaffolding only until built with the exact installed SDK/toolchain and exercised on firmware 11.00. No prebuilt PRX or PKG is claimed here.
+## Documentation de référence
+
+La [matrice sandbox / PRX](docs/privilege-access-evidence.md) regroupe l’inventaire demandé pour Kodi/VLC, les résultats vérifiés et les limites des tests : USB, stockage, DVD/Blu-ray, températures, réseau, addons, JIT, fonctions système et décodage multimédia. Les capacités marquées non testées ne sont pas présentées comme acquises.
+
+## État
+
+- 🟢 PRX chargé et syscall 500 retourné avec succès dans GHPR00001.
+- 🟢 Accès à `/mnt/usb0` et lecture du témoin confirmés dans cette sonde.
+- 🟢 `plugins.ini` relu par FTP après ajout de `[default]`; l’entrée existante de yt_adblock est préservée.
+- 🟠 Chargement du PRX dans d’autres titres à confirmer.
+- 🟠 Température non qualifiée : la sonde actuelle n’a pas appelé les fonctions de température ni les IOCTL de `/dev/sbi`.
+- ⚪ Décodage vidéo/audio, réseau multicast, lecteurs optiques, addons Kodi et opérations matérielles restent des tests séparés.
