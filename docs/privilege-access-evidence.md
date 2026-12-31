@@ -1,97 +1,80 @@
-# Accès système et résultats des sondes
+# Accès système : sandbox, PRX GoldHEN et preuves sur PS4
 
 **Mis à jour : 2026-12-31 (Europe/Paris)**  
-Cette page sépare les résultats observés sur la PS4 des hypothèses générales sur Orbis. Les deux rapports bruts sont conservés dans le même dossier.
+Cette page rassemble l’inventaire demandé pour Kodi/VLC et sépare les affirmations générales des résultats réellement observés sur cette PS4. « UID 0 » et « syscall 500 réussi » ne signifient pas que chaque API, périphérique ou opération est automatiquement disponible.
 
-## Comparaison de base Startup Off/On
+## Résumé des essais effectués
 
-Ces deux premiers rapports ont été recueillis avant le chargement du PRX expérimental. Ils restent identiques sur les mesures importantes : UID/EUID/GID/EGID à 1, chemins USB invisibles, nœuds ciblés absents et symboles de température non résolus. Cette comparaison seule ne permettait pas de savoir si le syscall 500 s’exécutait.
+### Comparaison initiale Startup Off / Startup On, sans PRX de test
 
-## Essai du PRX sur Startup Off
+Les deux PKG ont été lancés avant la configuration du PRX expérimental. Dans ces rapports, les deux processus avaient UID/EUID/GID/EGID=1; `/mnt/usb0` et les chemins système testés étaient absents; les symboles de température n’étaient pas résolus. Cette comparaison ne permettait pas de savoir si le syscall 500 avait été exécuté.
 
-Lors du premier essai, le PRX `/data/GoldHEN/plugins/gh_auto_jailbreak.prx` était associé au Title ID `GHPR00001`. À la demande de l’utilisateur, la configuration PS4 a ensuite été vérifiée et remplacée par une entrée `[default]` pour que GoldHEN tente de charger ce PRX au lancement de chaque titre pris en charge. La sauvegarde antérieure est conservée sur la console sous `/data/GoldHEN/plugins.ini.backup-20261231-default-all`. L’entrée existante `yt_adblock.prx` de CUSA01015 a été préservée. Le klog du lancement confirme le chargement et l’exécution du hook :
+- [Rapport initial Startup Off](evidence/2026-12-31-startup-off.log)
+- [Rapport initial Startup On](evidence/2026-12-31-startup-on.log)
 
-```text
-[GoldHEN] <Plugins Loader> Started successfully
-Section is TitleID [GHPR00001]
-[GoldHEN] <Plugins Loader> Loaded Plugin /data/GoldHEN/plugins/gh_auto_jailbreak.prx
-[GoldHEN] <Plugins Loader> Starting plugin...
-[gh_auto_jailbreak] SDK=0xffffffff jailbreak_rc=0
-[GoldHEN] <Plugins Loader> plugin_load exit successful 0x00000000
-[GoldHEN] <Plugins Loader> Loaded 1 plugin(s)
-GH-PROBE goldhen_startup_off: uid=0 euid=0; see /data/gh_probe_startup_off.txt
-```
+### PRX chargé dans Startup Off (GHPR00001)
 
-Le rapport Off relu après ce lancement indique `uid=0 euid=0 gid=0 egid=0`. Il voit désormais `/mnt`, `/mnt/usb0`, `/user`, `/system_data` et plusieurs nœuds de `/dev`; le témoin `/mnt/usb0/probe_result_normal.txt` est lisible. Le syscall du PRX a donc retourné 0 et a changé l’état observable de la sonde. **Le PRX fonctionne pour ce test sur GHPR00001.**
+Le premier essai associait `/data/GoldHEN/plugins/gh_auto_jailbreak.prx` au Title ID `GHPR00001`. Le klog a ensuite montré le chargement du plugin, son retour `jailbreak_rc=0`, puis la sonde a relevé UID/EUID/GID/EGID=0.
 
-Le rapport contient encore `/app0` et `/savedata0` comme absents et quelques nœuds `/dev` ciblés restent absents. Cela n’annule pas les résultats positifs : la visibilité des chemins dépend du contexte de montage du processus et chaque nœud doit être interprété individuellement. Les températures restent non testées, car les symboles cherchés ne sont pas résolus. `SDK=0xffffffff` est la valeur rapportée par le plugin sur ce firmware; le retour de jailbreak `0` et les effets mesurés sont les preuves pertinentes ici.
+Le rapport courant montrait aussi `/mnt/usb0`, `/user`, `/system_data` et `/system_data/priv/mms/app.db`; la sonde a lu le fichier témoin USB. `/dev/sbi`, `/dev/icc_fan`, `/dev/cd0` et `/dev/da0` ont réussi aux appels stat/open en lecture seule. `/dev/icc` et `/dev/ada0` sont restés absents. Aucun ioctl, changement matériel ni lecture de disque n’a été tenté.
 
-### Journaux
-
-- [Rapport Startup Off sans PRX](evidence/2026-12-31-startup-off.log)
-- [Rapport Startup On sans PRX](evidence/2026-12-31-startup-on.log)
 - [Extrait klog du chargement et du résultat PRX](evidence/2026-12-31-plugin-off-klog.txt)
-- Rapport courant : `/data/gh_probe_startup_off.txt` sur la PS4
+- Rapport courant sur la PS4 : `/data/gh_probe_startup_off.txt`
 
-## Ce que ces résultats disent des capacités
+### Chargement automatique pour les autres titres
 
-| Sujet | État actuel |
-|---|---|
-| USB via /mnt/usbN | Témoin valable; inaccessible dans les deux lancements relevés. Un homebrew indépendant documente cette différence attendue, ce qui rend le résultat On particulièrement utile à diagnostiquer. |
-| Température CPU/SoC | Non qualifiée. La sonde a seulement cherché deux noms via dlsym dans RTLD_DEFAULT puis libkernel*.sprx; elle ne les a pas trouvés. Elle n’a pas appelé ioctl sur /dev/sbi. |
-| /user, /system_data, données PFS | Tous les chemins essayés donnent ENOENT dans ces rapports. Aucun contenu n’a été lu. |
-| Nœuds matériels et disques | Sans PRX, les noms ciblés étaient absents. Avec PRX, stat/open réussissent pour /dev/sbi, /dev/icc_fan, /dev/cd0 et /dev/da0; /dev/icc et /dev/ada0 restent absents. Aucun ioctl ni lecture de disque n’a été effectué. |
-| Réseau : ports <1024, mDNS 5353, SSDP 1900, getifaddrs, DNS, SOCK_RAW | Non testés. Ne pas conclure que GoldHEN ouvre ou filtre ces capacités sans sondes réseau dédiées sur Orbis. |
-| JIT et Python Kodi | mmap RW puis mprotect RX réussit déjà dans les rapports sans PRX. Cela contredit l’affirmation générale que PROT_EXEC serait nécessairement bloqué en sandbox sur ce test. Python Kodi n’a pas été testé. |
-| Extensions binaires Kodi | Non testées ici. Kodi distingue les extensions Python et les extensions natives binaires; un binaire Orbis doit correspondre à l’ABI et au chargeur du port Kodi. create-fself peut produire un exécutable ou une bibliothèque PRX, mais cela ne démontre pas à lui seul qu’un module téléchargé sera accepté par Kodi. |
-| DVD/Blu-ray | Non testés. L’accès brut au lecteur n’est pas établi par ces rapports; le décodage, les formats de disque et les protections du contenu restent des sujets distincts. |
-| Extinction, veille, montage en écriture, ptrace | Non testés. Ces appels changent l’état du système ou d’autres processus et ne font pas partie du témoin de lecture seule. |
-| Décodage vidéo et affichage Kodi/VLC | Pas déduit de l’élévation. Le support matériel et le backend graphique demandent des intégrations Orbis propres au port. |
+À la demande de l’utilisateur, `plugins.ini` a été remplacé par une entrée `[default]` pour le PRX. L’entrée préexistante de `yt_adblock.prx` pour `CUSA01015` est conservée. La configuration a été relue par FTP et comparée octet par octet. Une copie antérieure est conservée sur la PS4 sous `/data/GoldHEN/plugins.ini.backup-20261231-default-all`.
 
-## Suite de diagnostic utile
+GoldHEN tentera donc de charger le PRX au prochain lancement de chaque titre pris en charge. Le succès est **confirmé pour GHPR00001 seulement**; il faut encore vérifier le klog après lancement d’un autre jeu ou d’une autre appli. Le réglage [default] du chargeur vise tous les titres; GoldHEN documente aussi les sections individuelles par Title ID.
 
-Pour compléter la qualification, corriger le formatage de `hw.ncpu`, puis ajouter des sondes isolées pour les températures et les sockets multicast. L’accès USB, l’identité UID 0 et l’exécution du syscall 500 sont maintenant confirmés pour ce lancement Off avec le PRX. Le PKG Startup On n’a pas été relancé dans cette session et n’est pas requis pour confirmer ce résultat.
+## Inventaire demandé : capacités et niveau de preuve
 
-## Portée exacte et corrections techniques
+Légende : **✅ observé** sur la PS4 dans le contexte indiqué; **⚪ non testé**; **🟠 affirmation trop générale ou non étayée**.
 
-### Vidéo, audio et températures
+| Catégorie | Fonction ou ressource | État sandbox / sans PRX | État avec le PRX et limites |
+|---|---|---|---|
+| Fichiers | USB monté sous `/mnt/usb0` | Le chemin était absent dans le rapport initial. | ✅ Visible; le fichier témoin a été lu dans GHPR00001. Cela ne démontre pas l’écriture libre sur toute la clé. |
+| Fichiers | `/user`, `/user/app`, `/system_data`, `app.db` | Absents dans les rapports initiaux. | ✅ Les répertoires et le fichier `app.db` sont visibles par stat/readdir. Le contenu de la base n’a pas été lu et aucune écriture n’a été faite. |
+| Fichiers | `/user/data/kodi`, espace persistant, limite de taille | ⚪ Pas essayé. La sonde ne démontre ni ce chemin précis, ni une capacité illimitée. | ⚪ Le chemin Kodi, les quotas, les droits d’écriture et la persistance restent à mesurer. |
+| Fichiers | `/system`, `/system_ex`, remontage R/W | ⚪ Non testés. | ⚪ Aucun montage ou remount exécuté. UID 0 ne prouve pas qu’un remount Orbis réussit. |
+| Fichiers | Données d’autres applis, `/user/app`, `/mnt/sandbox/pfsmnt` | Ces chemins étaient absents dans les rapports initiaux. | Leurs répertoires sont visibles dans le rapport PRX; aucun fichier d’une autre appli ni contenu PFS n’a été ouvert. L’accès complet aux jeux/données n’est pas démontré. |
+| USB / périphériques | `/dev/ugen*`, `/dev/uhid*`, claviers, récepteurs IR/CEC | ⚪ Non testés. | ⚪ Non testés. Aucun accès brut aux périphériques USB n’a été tenté. |
+| Lecteur optique / disques | `/dev/cd0`, DVD/BD, ISO, libdvdread/libdvdcss | Le nœud était absent dans le rapport initial. | ✅ `stat/open(O_RDONLY)` réussissent sur `/dev/cd0` dans le rapport PRX. Aucun ioctl, lecture de secteur, décodage ou test de disque n’a été fait; cela ne prouve pas la lecture DVD/Blu-ray. |
+| Disques internes | `/dev/da0`, `/dev/ada0`, partitions brutes | Nœuds ciblés absents initialement. | `/dev/da0` s’ouvre en lecture seule; `/dev/ada0` reste absent. Aucun octet n’a été lu/écrit et aucune partition n’a été modifiée. |
+| Température | `sceKernelGetCpuTemperature`, `sceKernelGetSocSensorTemperature` | ⚪ Le symbole n’a pas été résolu. | ⚪ Toujours pas qualifié. La sonde cherche les noms avec `dlsym` dans `RTLD_DEFAULT`, puis dans quelques modules `libkernel*.sprx`; elle ne les trouve pas et n’appelle donc pas les fonctions. |
+| Température | IOCTL `/dev/sbi` | Non tenté. | Non tenté, même si le nœud s’ouvre en lecture seule. Les références communautaires donnent CPU `0x4004A501` et SoC `0xC008A502`; il faut vérifier la structure, les retours et le firmware avant d’en faire une sonde dédiée. |
+| Ventilateur, ICC, LED, buzzer, alimentation | `/dev/icc_fan`, `/dev/icc`, ioctl, veille/extinction | Non testés. | `/dev/icc_fan` s’ouvre en lecture seule; `/dev/icc` reste absent. Aucun ioctl ni commande n’a été envoyé. Contrôle du ventilateur, LED, buzzer et alimentation non démontré. |
+| Réseau | TCP/UDP sous 1024, par exemple bind sur 80 | ⚪ Aucun bind testé. La règle générique de FreeBSD ne suffit pas à prouver le comportement d’Orbis. | ⚪ Aucun bind testé. Ne pas conclure que tous les ports 1–65535 sont ouverts. |
+| Réseau | mDNS 5353, SSDP/UPnP 1900, multicast, `getifaddrs` | ⚪ Non testés. | ⚪ Non testés. Aucun groupe multicast rejoint, aucune découverte envoyée. |
+| Réseau | `SOCK_RAW`, ping ICMP, Wake-on-LAN, DNS externe | ⚪ Non testés. | ⚪ Non testés. Le PRX ne garantit ni socket raw ni résolution DNS; DNS dépend aussi de la configuration réseau de la console. |
+| Réseau | SMB/NFS en espace utilisateur et montage noyau | ⚪ Kodi/VLC et les montages ne sont pas testés par cette sonde. | ⚪ L’accès USB ne démontre pas le montage SMB/NFS. Les clients en espace utilisateur et les montages système sont deux sujets distincts. |
+| Code | `mmap(PROT_EXEC)`, JIT | 🟠 La sonde initiale a réussi RW puis `mprotect(PROT_READ|PROT_EXEC)` sans PRX. L’affirmation que cette transition est toujours bloquée en sandbox est contredite par cette observation. Aucun code généré n’a été exécuté. | Cette même transition n’est pas une preuve d’exécution JIT complète; aucun JIT n’a été lancé. |
+| Code | Python Kodi, scripts, Lua | ⚪ Kodi et ses extensions ne sont pas testés ici. Python interprété n’a pas besoin de transformer chaque script en code natif exécutable. | ⚪ Le succès du syscall ne prouve pas le fonctionnement des extensions Python ou Lua. |
+| Code | `.sprx` téléchargés et addons binaires Kodi | ⚪ Non testés. | Le PRX GoldHEN de cette expérience est chargé par le Plugin Loader, ce qui ne valide pas le chargeur d’addons Kodi. Compatibilité ABI, dépendances, exports et chemin de chargement restent à établir. |
+| Code | FSELF / `create-fself` | Sans objet pour les tests de sandbox. | `create-fself` peut produire des fichiers SELF/PRX selon son mode de sortie; la conversion seule ne garantit pas qu’un addon Kodi sera accepté par `sceKernelLoadStartModule` ni compatible avec Kodi. |
+| Symboles | `dlsym`, `sys_dynlib_dlsym`, bibliothèques privées | Seule la recherche des deux symboles de température a été tentée et elle a échoué dans les modules cherchés. | ⚪ Aucun test global de résolution de symboles, ni test de toutes les bibliothèques `libSce*`. |
+| Processus | `ptrace`, mémoire d’autres apps, injection | ⚪ Non testés. | ⚪ Non testés. UID 0 n’est pas une preuve de lecture/écriture mémoire d’un autre processus. |
+| Processus | `sysctl`, priorité/affinité CPU, lancement d’autres ELF/apps | Lecture de `kern.osrelease` réussie; `hw.ncpu` est mal formaté par la sonde. Les écritures et réglages d’ordonnancement ne sont pas testés. | ⚪ Aucun sysctl en écriture, changement de priorité/affinité, ni lancement d’autre processus. |
+| Multimédia | `libSceVideodec2` et `libSceAjm` | Aucun appel dans la sonde de privilèges. | Aucun appel dans la sonde de privilèges. La sonde ne décode aucun flux. Une observation AVC matériel dans Kodi est un résultat distinct; HEVC, profils, modèle PS4 et codecs doivent être qualifiés dans Kodi/VLC. |
+| Graphismes | GNM/GNMX, Mesa, Vulkan, Piglet, affichage | Aucun test graphique dans les sondes. | Aucun test graphique dans les sondes. L’élévation ne fournit pas à elle seule une couche OpenGL/Vulkan ou une intégration Kodi. |
+| Média / stockage | DB SQLite, cache, jaquettes, sous-titres | Non testés dans Kodi. | La visibilité de `app.db` système ne prouve pas les droits de stockage de Kodi. DB/cache Kodi et persistance sont à valider dans le profil Kodi. |
 
-Cette sonde ne charge ni `libSceVideodec2` ni `libSceAjm`. Elle ne décode aucun média : elle mesure l’identité du processus et quelques accès système. Le rôle et les formats exposés par les bibliothèques de décodage vidéo/audio doivent être vérifiés dans le port Kodi/VLC et sur le modèle/firmware; ils ne se déduisent pas du test du syscall 500. Un décodage AVC matériel observé dans Kodi est un résultat distinct.
+### Rectifications à retenir
 
-Pour la température, le code actuel tente de résoudre `sceKernelGetCpuTemperature` et `sceKernelGetSocSensorTemperature` avec `dlsym` dans `RTLD_DEFAULT`, puis dans `libkernel.sprx`, `libkernel_web.sprx` et `libkernel_sys.sprx`. Il ne trouve pas ces symboles et n’appelle donc aucune fonction de capteur. Il n’essaie pas non plus les IOCTL documentés pour `/dev/sbi` (CPU `0x4004A501`, SoC `0xC008A502`). La mesure de température de cette sonde est donc **mal qualifiée et à refaire**; le résultat ne prouve pas que le capteur est interdit, ni accessible. Aucun ioctl matériel n’a été envoyé.
+- **Vidéo et audio :** cette sonde n’appelle ni `libSceVideodec2` ni `libSceAjm`. Une sonde de privilèges ne mesure pas l’accélération vidéo/audio. Ne pas attribuer le décodage vidéo à AJM; les capacités exactes doivent être vérifiées dans les intégrations Orbis du projet.
+- **Température :** le snippet fourni déclare les fonctions de `libkernel`; la sonde ne les a pas appelées, elle a seulement tenté de les résoudre dynamiquement. Son absence de symbole ne prouve pas un refus d’autorisation. Le test par fonction exportée et le test IOCTL sont à distinguer.
+- **JIT :** la transition mémoire RW→RX a réussi dans le rapport sans PRX. La phrase « PROT_EXEC est bloqué en sandbox » ne décrit donc pas ce test; l’exécution réelle d’un buffer reste non testée.
+- **Privilèges :** le PRX confirme UID 0 et des accès précis pour un processus où il est chargé. Cela ne signifie ni accès intégral à tous les chemins, ni contrôle garanti sur tous les sous-systèmes.
+- **Kodi/VLC :** USB, température, lecteur optique, codecs, réseau, addons, stockage et affichage sont des axes séparés. Le succès du syscall ne suffit pas à les qualifier.
+- **Méthode d’élévation :** ce test utilise le syscall 500 / commande 2 via le PRX GoldHEN. Il n’utilise pas libjbc.
 
-### Ce que l’essai PRX confirme, et ce qu’il ne confirme pas
+## Source et suivi
 
-Le PRX s’est chargé dans le processus `GHPR00001`, a journalisé `jailbreak_rc=0`, et la sonde a constaté UID/EUID/GID/EGID=0, l’accès au montage USB et la lecture du témoin. Il a aussi rendu visibles `/user` et `/system_data`. C’est une preuve concrète que **ce PRX, chargé dans ce titre, applique le syscall 500 au processus testé**.
+- [Plugin Loader GoldHEN : configuration `[default]` et sections Title ID](https://github.com/GoldHEN/GoldHEN_Plugins_Repository)
+- [OpenOrbis create-fself : sorties eboot et PRX](https://github.com/OpenOrbis/create-fself)
+- [IOCTL PS4 : références communautaires pour `/dev/sbi`](https://www.psdevwiki.com/ps4/IOCTL)
+- [Kodi : extensions binaires](https://github.com/xbmc/xbmc/blob/master/docs/README.Linux.md)
+- [Kodi : types d’extensions](https://kodi.wiki/view/About_Add-ons)
+- [FreeBSD Handbook : ports réservés (comportement FreeBSD générique, pas preuve Orbis)](https://docs.freebsd.org/en/books/handbook/network-servers/)
 
-Cela ne signifie pas que GoldHEN modifie globalement tous les processus de la console, que tous les chemins sont accessibles, ou que chaque opération réussit. La même sonde rapporte encore `/app0` absent dans cette vue. Ouvrir un nœud avec `O_RDONLY` ne prouve ni que son protocole ioctl fonctionne, ni qu’un DVD/BD peut être extrait, ni que l’écriture est possible.
-
-Le PKG Off n’a pas de constructeur GoldHEN startup intégré, mais le PRX est chargé par le Plugin Loader avant l’entrée de la sonde et exécute lui-même le syscall. Ainsi, une application n’a pas besoin d’être recompilée avec le constructeur du PS4-Kit pour bénéficier de cet effet **si** le Plugin Loader GoldHEN est activé, si le PRX est chargé pour son Title ID ou depuis `[default]`, et si son initialisation réussit dans ce processus. La PS4 a maintenant une entrée `[default]`, donc le loader tentera de charger le PRX pour chaque titre pris en charge au prochain lancement. Le succès est confirmé pour `GHPR00001`; le chargement effectif dans d’autres titres reste à confirmer par leurs klogs. Le loader officiel documente `[default]` pour tous les titres et recommande les sections par Title ID pour limiter le périmètre.
-
-### Matrice de qualification des affirmations fournies
-
-| Domaine | État selon les preuves disponibles |
-|---|---|
-| USB monté sous `/mnt/usb0` | Confirmé visible et lisible dans la sonde avec PRX; invisible sans PRX dans le rapport de base. |
-| `/user`, `/system_data`, base `app.db` | Confirmés visibles avec PRX. La portée en lecture/écriture et l’accès à tous les fichiers ne sont pas mesurés. |
-| Lecteur `/dev/cd0`, disque `/dev/da0` | Le nœud s’ouvre en lecture seule avec PRX; aucune lecture de secteurs ni compatibilité DVD/Blu-ray testée. |
-| Montage SMB/NFS, USB brut, `/dev/ugen*`, `/dev/uhid*`, HDMI-CEC | Non testés. Le parcours de montage système et le support applicatif restent à vérifier. |
-| `.sprx` téléchargé, `sceKernelLoadStartModule`, addons Kodi | Non testés. Le PRX GoldHEN lui-même se charge via le Plugin Loader, ce qui ne valide pas l’ABI des addons Kodi. FSELF est un format de sortie pris en charge par `create-fself`, mais il ne garantit pas à lui seul compatibilité, dépendances, export requis ni acceptation par Kodi. |
-| `mmap(PROT_EXEC)` / JIT | RW→RX a réussi dans les sondes de base sans PRX. L’affirmation « bloqué sans privilège » est fausse pour cette opération observée. L’exécution de code généré n’a pas été testée. |
-| `dlsym` de toutes les bibliothèques privées | Non testé. Seule la recherche de deux symboles de température dans trois modules libkernel a été tentée. |
-| Ports <1024, mDNS, SSDP, multicast, sockets raw, Wake-on-LAN | Non testés. Les comportements BSD génériques ne suffisent pas à établir les règles d’Orbis/GoldHEN. |
-| Ventilateur, ICC, LED, buzzer, veille, alimentation | Non testés; aucun ioctl ni commande matérielle n’a été envoyé. |
-| `ptrace`, mémoire d’autres processus, sysctl en écriture, partitions brutes | Non testés. UID 0 ne constitue pas un résultat de test pour ces opérations. |
-| `libSceVideodec2` et `libSceAjm` | Aucun appel dans cette sonde. Le décodage matériel est indépendant du test d’élévation et doit être qualifié dans Kodi/VLC. |
-
-## Sources de référence
-
-- [OrbisDesk : sonde /mnt et commande GoldHEN 500/2](https://git.tankantswebhosting.com/Seth/OrbisDesk/src/commit/10066db1a6dc7d65020450e94d6c2134bcc6f1f0/native/mnt_probe.c)
-- [FreeBSD Handbook : ports réservés](https://docs.freebsd.org/en/books/handbook/network-servers/)
-- [OpenOrbis : create-fself produit eboot et bibliothèques PRX](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain#tools)
-- [Kodi : compilation des extensions binaires](https://github.com/xbmc/xbmc/blob/master/docs/README.Linux.md)
-- [Kodi : différences entre extensions Python et binaires](https://kodi.wiki/view/About_Add-ons)
-- [PS4 Temperature : lecture de la température APU](https://www.gamebrew.org/wiki/PS4_Temperature)
-- [Signalement GoldHEN sur la surveillance des capteurs](https://github.com/GoldHEN/GoldHEN/issues/318)
-
-Les sources externes décrivent des API ou des comportements de plateformes en général; elles ne remplacent pas la preuve fournie par les deux rapports de cette PS4.
+Les sources communautaires et documents génériques ne remplacent pas une mesure sur la PS4. Les fonctions marquées « non testé » restent ouvertes jusqu’à l’ajout d’une sonde ciblée et d’un résultat console.
