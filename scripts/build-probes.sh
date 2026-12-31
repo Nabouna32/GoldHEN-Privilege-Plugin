@@ -2,8 +2,9 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-BUILD_DIR="$ROOT_DIR/build/goldhen-probes"
-OUTPUT_DIR="$ROOT_DIR/bin/goldhen-probes"
+RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-${RANDOM}"
+BUILD_DIR="${PROBE_BUILD_DIR:-$ROOT_DIR/build/goldhen-probes-v2/$RUN_ID}"
+OUTPUT_DIR="${PROBE_OUTPUT_DIR:-$ROOT_DIR/bin/goldhen-probes-v2/$RUN_ID}"
 PS4_KIT_SDK="${PS4_KIT_SDK:-${SDK:-${OO_PS4_TOOLCHAIN:-}}}"
 PS4_KIT_SOURCE="${PS4_KIT_SOURCE:-}"
 OPENORBIS="${OPENORBIS:-}"
@@ -36,17 +37,14 @@ export PS4_KIT_MODE OO_PS4_TOOLCHAIN="$PS4_KIT_SDK"
 export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT="${DOTNET_SYSTEM_GLOBALIZATION_INVARIANT:-1}"
 
 prepare_runtime_sdk() {
-    local mode="$1"
-    local runtime_dir="$BUILD_DIR/runtime-$mode"
-    local sdk_variant="$BUILD_DIR/sdk-goldhen-$mode"
+    local runtime_dir="$BUILD_DIR/runtime"
+    local sdk_variant="$BUILD_DIR/sdk-runtime"
 
-    [[ "$mode" == on || "$mode" == off ]] || die "invalid runtime mode: $mode"
     [[ "$runtime_dir" == "$BUILD_DIR/"* && "$sdk_variant" == "$BUILD_DIR/"* ]] || die "unsafe generated path"
     [[ ! -L "$BUILD_DIR" && ! -L "$runtime_dir" && ! -L "$sdk_variant" ]] || die "refusing symlinked build paths"
 
-    rm -rf -- "$runtime_dir" "$sdk_variant"
     PATH="$(dirname "$CLANG"):$PATH" python3 -B "$PS4_KIT_SOURCE/toolchain/export-sdk.py" runtime \
-        --sdk "$PS4_KIT_SDK" --output "$runtime_dir" --goldhen-startup "$mode"
+        --sdk "$PS4_KIT_SDK" --output "$runtime_dir"
 
     mkdir -p "$sdk_variant/bin" "$sdk_variant/lib"
     local entry name
@@ -67,31 +65,35 @@ prepare_runtime_sdk() {
     rm "$sdk_variant/lib/kit-core.o"
     cp "$runtime_dir/lib/kit-core.o" "$sdk_variant/lib/kit-core.o"
 }
-
 build_one() {
     local mode="$1"
     local title_id="$2"
     local title="$3"
     local label="$4"
     local report="$5"
-    local variant="$BUILD_DIR/sdk-goldhen-$mode"
+    local fallback_report="$6"
+    local variant="$BUILD_DIR/sdk-runtime"
     local stage="$BUILD_DIR/stage/$mode"
     local elf="$BUILD_DIR/$mode/probe.elf"
     local package="$OUTPUT_DIR/packages/IV0000-${title_id}_00-${label}.pkg"
 
     mkdir -p "$BUILD_DIR/$mode" "$stage/sce_sys" "$OUTPUT_DIR/packages"
-    "$variant/bin/ps4-kit-cc" -DPROBE_NAME="\"goldhen_startup_$mode\"" -DPROBE_REPORT_PATH="\"$report\"" "$ROOT_DIR/probes/probe_startup.c" -o "$elf"
+    "$variant/bin/ps4-kit-cc" \
+        "-DPROBE_NAME=\"goldhen_privilege_$mode\"" \
+        "-DPROBE_REPORT_PATH=\"$report\"" \
+        "-DPROBE_FALLBACK_REPORT_PATH=\"$fallback_report\"" \
+        "$ROOT_DIR/probes/probe_startup.c" -o "$elf"
     "$CREATE_FSELF" -in="$elf" -out="$BUILD_DIR/$mode/probe.oelf" \
         -eboot="$stage/eboot.bin" -paid=0x3800000000000011
     cp "$ROOT_DIR/assets/icon0.png" "$stage/sce_sys/icon0.png"
     OPENORBIS="$OPENORBIS" PKGTOOL="$PKGTOOL" GP4_FILES_MODE=1 \
-        bash "$PS4_KIT_SOURCE/scripts/make-pkg.sh" "$stage" "$title_id" "$title" 01.01 "$label" "$OUTPUT_DIR/packages"
+        bash "$PS4_KIT_SOURCE/scripts/make-pkg.sh" "$stage" "$title_id" "$title" 01.02 "$label" "$OUTPUT_DIR/packages"
     "$PKGTOOL" pkg_validate "$package" >/dev/null
     printf 'Built and validated probe: %s\n' "$package"
 }
 
+[[ ! -e "$BUILD_DIR" && ! -e "$OUTPUT_DIR" ]] || die "refusing to overwrite an existing probe build; choose new PROBE_BUILD_DIR and PROBE_OUTPUT_DIR"
 mkdir -p "$BUILD_DIR" "$OUTPUT_DIR/packages"
-prepare_runtime_sdk off
-prepare_runtime_sdk on
-build_one off GHPR00001 "GoldHEN Startup Off" GHPRPLAIN0000000 /data/gh_probe_startup_off.txt
-build_one on GHPR00002 "GoldHEN Startup On" GHPRSDK000000000 /data/gh_probe_startup_on.txt
+prepare_runtime_sdk
+build_one off GHPR00001 "GoldHEN Probe Privileges Off" GHPRPLAIN0000000 /data/gh_probe_privileges_off.txt /savedata0/gh_probe_privileges_off.txt
+build_one on GHPR00002 "GoldHEN Probe Privileges On" GHPRSDK000000000 /data/gh_probe_privileges_on.txt /savedata0/gh_probe_privileges_on.txt

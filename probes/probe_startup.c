@@ -1,10 +1,18 @@
+#include <arpa/inet.h>
 #include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <netinet/in.h>
+#include <netinet/ip.h>
+#include <netinet/ip_icmp.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/sysctl.h>
 #include <sys/types.h>
@@ -14,10 +22,42 @@
 #error "PROBE_NAME must identify the PS4-Kit startup variant"
 #endif
 #ifndef PROBE_REPORT_PATH
-#error "PROBE_REPORT_PATH must name the probe report"
+#error "PROBE_REPORT_PATH must name the preferred report path"
+#endif
+#ifndef PROBE_FALLBACK_REPORT_PATH
+#error "PROBE_FALLBACK_REPORT_PATH must name the sandbox-writable report path"
 #endif
 
+#define SBI_GET_CPU_TEMPERATURE 0x4004A501UL
+#define SBI_GET_SOC_TEMPERATURE 0xC008A502UL
+#define MAX_SOC_SENSOR_IDS 16
+
 typedef int (*temperature_fn)(int *temperature);
+typedef struct {
+    int32_t sensor_id;
+    int32_t temperature;
+} soc_temperature_request;
+
+static FILE *open_report(char *actual_path, size_t actual_path_size)
+{
+    FILE *out = fopen(PROBE_REPORT_PATH, "w");
+    if (out != NULL) {
+        snprintf(actual_path, actual_path_size, "%s", PROBE_REPORT_PATH);
+        return out;
+    }
+
+    int preferred_errno = errno;
+    out = fopen(PROBE_FALLBACK_REPORT_PATH, "w");
+    if (out != NULL) {
+        snprintf(actual_path, actual_path_size, "%s", PROBE_FALLBACK_REPORT_PATH);
+        return out;
+    }
+
+    snprintf(actual_path, actual_path_size, "stdout");
+    fprintf(stdout, "report_open preferred=%s errno=%d fallback=%s errno=%d\n",
+            PROBE_REPORT_PATH, preferred_errno, PROBE_FALLBACK_REPORT_PATH, errno);
+    return stdout;
+}
 
 static void report_path(FILE *out, const char *path)
 {
@@ -142,6 +182,158 @@ static void report_temperature(FILE *out, const char *name, const char *symbol_n
         dlclose(module_handle);
 }
 
+static void report_sbi_temperatures(FILE *out)
+{
+    errno = 0;
+    int fd = open("/dev/sbi", O_RDONLY | O_NONBLOCK);
+    int open_errno = errno;
+    fprintf(out, "sbi open_fd=%d errno=%d (%s)\n", fd, open_errno, strerror(open_errno));
+    if (fd < 0)
+        return;
+
+    int cpu_celsius = -1;
+    errno = 0;
+    int cpu_rc = ioctl(fd, SBI_GET_CPU_TEMPERATURE, &cpu_celsius);
+    int cpu_errno = errno;
+    fprintf(out, "sbi_cpu ioctl=0x%08lx rc=%d errno=%d (%s) celsius=%d\n",
+            SBI_GET_CPU_TEMPERATURE, cpu_rc, cpu_errno, strerror(cpu_errno), cpu_celsius);
+
+    for (int sensor_id = 0; sensor_id < MAX_SOC_SENSOR_IDS; ++sensor_id) {
+        soc_temperature_request request = {sensor_id, -1};
+        errno = 0;
+        int rc = ioctl(fd, SBI_GET_SOC_TEMPERATURE, &request);
+        int saved_errno = errno;
+        fprintf(out, "sbi_soc ioctl=0x%08lx sensor_id=%d rc=%d errno=%d (%s) celsius=%d\n",
+                SBI_GET_SOC_TEMPERATURE, sensor_id, rc, saved_errno,
+                strerror(saved_errno), request.temperature);
+    }
+    close(fd);
+}
+
+static void report_sysctl_int(FILE *out, const char *name)
+{
+    int value = -1;
+    size_t size = sizeof(value);
+    errno = 0;
+    int rc = sysctlbyname(name, &value, &size, NULL, 0);
+    int saved_errno = errno;
+    fprintf(out, "sysctl name=%s type=int rc=%d errno=%d (%s) value=%d size=%lu\n",
+            name, rc, saved_errno, strerror(saved_errno), value, (unsigned long)size);
+}
+
+static void report_interfaces(FILE *out)
+{
+    struct ifaddrs *interfaces = NULL;
+    errno = 0;
+    int rc = getifaddrs(&interfaces);
+    int saved_errno = errno;
+    fprintf(out, "network getifaddrs_rc=%d errno=%d (%s)\n",
+            rc, saved_errno, strerror(saved_errno));
+    if (rc != 0)
+        return;
+
+    for (struct ifaddrs *it = interfaces; it != NULL; it = it->ifa_next) {
+        if (it->ifa_addr == NULL)
+            continue;
+        int family = it->ifa_addr->sa_family;
+        if (family == AF_INET || family == AF_INET6)
+            fprintf(out, "interface name=%s family=%s flags=0x%x\n",
+                    it->ifa_name ? it->ifa_name : "(null)",
+                    family == AF_INET ? "inet" : "inet6", it->ifa_flags);
+    }
+    freeifaddrs(interfaces);
+}
+
+static void report_low_port_bind(FILE *out, uint16_t port)
+{
+    errno = 0;
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    int socket_errno = errno;
+    if (fd < 0) {
+        fprintf(out, "tcp_bind port=%u socket_fd=-1 errno=%d (%s)\n",
+                (unsigned)port, socket_errno, strerror(socket_errno));
+        return;
+    }
+
+    struct sockaddr_in address;
+    memset(&address, 0, sizeof(address));
+    address.sin_len = sizeof(address);
+    address.sin_family = AF_INET;
+    address.sin_port = htons(port);
+    address.sin_addr.s_addr = htonl(INADDR_ANY);
+    errno = 0;
+    int rc = bind(fd, (struct sockaddr *)&address, sizeof(address));
+    int saved_errno = errno;
+    fprintf(out, "tcp_bind port=%u rc=%d errno=%d (%s)\n",
+            (unsigned)port, rc, saved_errno, strerror(saved_errno));
+    close(fd);
+}
+
+static void report_multicast_join(FILE *out, const char *group, uint16_t port)
+{
+    errno = 0;
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    int socket_errno = errno;
+    if (fd < 0) {
+        fprintf(out, "multicast group=%s port=%u socket_fd=-1 errno=%d (%s)\n",
+                group, (unsigned)port, socket_errno, strerror(socket_errno));
+        return;
+    }
+    int reuse = 1;
+    errno = 0;
+    int reuse_rc = setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
+    int reuse_errno = errno;
+
+    struct sockaddr_in address;
+    memset(&address, 0, sizeof(address));
+    address.sin_len = sizeof(address);
+    address.sin_family = AF_INET;
+    address.sin_port = htons(port);
+    address.sin_addr.s_addr = htonl(INADDR_ANY);
+    errno = 0;
+    int bind_rc = bind(fd, (struct sockaddr *)&address, sizeof(address));
+    int bind_errno = errno;
+
+    struct ip_mreq membership;
+    memset(&membership, 0, sizeof(membership));
+    membership.imr_multiaddr.s_addr = inet_addr(group);
+    membership.imr_interface.s_addr = htonl(INADDR_ANY);
+    errno = 0;
+    int join_rc = setsockopt(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP,
+                             &membership, sizeof(membership));
+    int join_errno = errno;
+    fprintf(out, "multicast group=%s port=%u reuse_rc=%d reuse_errno=%d bind_rc=%d bind_errno=%d join_rc=%d join_errno=%d (%s) received=no sent=no\n",
+            group, (unsigned)port, reuse_rc, reuse_errno, bind_rc, bind_errno,
+            join_rc, join_errno, strerror(join_errno));
+    close(fd);
+}
+
+static void report_raw_icmp_socket(FILE *out)
+{
+    errno = 0;
+    int fd = socket(AF_INET, SOCK_RAW, IPPROTO_ICMP);
+    int saved_errno = errno;
+    fprintf(out, "raw_icmp socket_fd=%d errno=%d (%s) sent=no\n",
+            fd, saved_errno, strerror(saved_errno));
+    if (fd >= 0)
+        close(fd);
+}
+
+static void copy_report_to_stdout(FILE *out)
+{
+    if (out == stdout) {
+        fflush(stdout);
+        return;
+    }
+    fflush(out);
+    rewind(out);
+    char buffer[512];
+    while (fgets(buffer, sizeof(buffer), out) != NULL)
+        fputs(buffer, stdout);
+    fflush(stdout);
+    fclose(out);
+}
+
 static void report_sysctl(FILE *out, const char *name)
 {
     char value[64] = {0};
@@ -183,21 +375,17 @@ static void report_jit_permission(FILE *out)
 
 int main(void)
 {
-    FILE *out = fopen(PROBE_REPORT_PATH, "w");
-    if (out == NULL) {
-        printf("GH-PROBE %s: report open failed errno=%d (%s)\n",
-               PROBE_NAME, errno, strerror(errno));
-        return 1;
-    }
-
-    fprintf(out, "probe=%s\nuid=%u euid=%u gid=%u egid=%u\n",
+    char actual_report_path[256];
+    FILE *out = open_report(actual_report_path, sizeof(actual_report_path));
+    fprintf(out, "probe=%s\nuid=%u euid=%u gid=%u egid=%u pid=%d\n",
             PROBE_NAME, (unsigned)getuid(), (unsigned)geteuid(),
-            (unsigned)getgid(), (unsigned)getegid());
+            (unsigned)getgid(), (unsigned)getegid(), (int)getpid());
+    fprintf(out, "report_path=%s\n", actual_report_path);
 
     const char *paths[] = {
         "/app0", "/savedata0", "/data", "/mnt", "/mnt/sandbox/pfsmnt",
         "/user", "/user/app", "/system_data", "/system_data/priv/mms/app.db",
-        "/dev"
+        "/system", "/system_ex", "/dev"
     };
     for (size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); ++i)
         report_path(out, paths[i]);
@@ -216,17 +404,25 @@ int main(void)
     for (size_t i = 0; i < sizeof(devices) / sizeof(devices[0]); ++i)
         report_device(out, devices[i]);
 
+    report_sysctl(out, "kern.ostype");
     report_sysctl(out, "kern.osrelease");
-    report_sysctl(out, "hw.ncpu");
+    report_sysctl_int(out, "hw.ncpu");
+    report_interfaces(out);
+    report_low_port_bind(out, 80);
+    report_multicast_join(out, "224.0.0.251", 5353);
+    report_multicast_join(out, "239.255.255.250", 1900);
+    report_raw_icmp_socket(out);
+
+    report_temperature(out, "cpu_temperature_symbol",
+                       "sceKernelGetCpuTemperature", -1);
+    report_temperature(out, "soc_temperature_symbol_0",
+                       "sceKernelGetSocSensorTemperature", 0);
+    report_sbi_temperatures(out);
     report_jit_permission(out);
 
-    /* Flush file and path evidence before the one-shot sensor calls. */
-    fflush(out);
-    report_temperature(out, "cpu_temperature", "sceKernelGetCpuTemperature", -1);
-    report_temperature(out, "soc_temperature_0", "sceKernelGetSocSensorTemperature", 0);
-    fclose(out);
-
-    printf("GH-PROBE %s: uid=%u euid=%u; see %s\n",
-           PROBE_NAME, (unsigned)getuid(), (unsigned)geteuid(), PROBE_REPORT_PATH);
+    copy_report_to_stdout(out);
+    printf("GH-PROBE %s: report complete at %s\n",
+           PROBE_NAME, actual_report_path);
+    fflush(stdout);
     return 0;
 }

@@ -1,26 +1,32 @@
-# Sondes GoldHEN et PS4-Kit pour PS4 11.00
+# Sondes de privilèges GoldHEN sur PS4 11.00
 
-Ce dépôt compare les runtimes PS4-Kit startup Off et On, puis documente le test séparé du PRX GoldHEN qui exécute le syscall 500 dans un processus cible.
+Ce dépôt compare deux builds identiques côté runtime PS4-Kit. Le PRX GoldHEN est chargé uniquement pour certains Title IDs dans `plugins.ini`, afin de garder un vrai témoin sans privilèges.
 
-## Comparaison des PKG
+## Deux PKG
 
-| PKG | Runtime PS4-Kit | Rapport sur la PS4 |
-|---|---|---|
-| GHPR00001 | `--goldhen-startup off` | `/data/gh_probe_startup_off.txt` |
-| GHPR00002 | `--goldhen-startup on` | `/data/gh_probe_startup_on.txt` |
+| PKG sur la PS4 | Title ID | Configuration du PRX | Rapport |
+|---|---|---|---|
+| `GHPR00001-privileges-off-01.02.pkg` | `GHPR00001` | Aucune entrée : sonde sans PRX | `/data/gh_probe_privileges_off.txt`, sinon `/savedata0/gh_probe_privileges_off.txt` |
+| `GHPR00002-privileges-on-01.02.pkg` | `GHPR00002` | PRX chargé par section Title ID | `/data/gh_probe_privileges_on.txt`, sinon `/savedata0/gh_probe_privileges_on.txt` |
 
-Les rapports initiaux Off/On n’ont pas montré de différence d’accès. Avec le PRX final créé par `create-fself`, GoldHEN le charge dans GHPR00001; le klog confirme `plugin_load returned with 0x00000000`, et la sonde Off relève UID/EUID/GID/EGID=0, voit `/mnt/usb0` et lit le fichier témoin. La configuration `[default]` est ensuite activée. L’utilisateur confirme aussi que d’autres applications démarrent avec les privilèges; leurs Title IDs et klogs ne sont pas encore consignés individuellement ici.
+Les deux sondes utilisent le même export runtime PS4-Kit, sans initialisation GoldHEN intégrée au binaire. Cela isole le chargement du PRX. Les rapports complets sont aussi écrits sur stdout pour pouvoir les récupérer dans klog même quand la sonde ne peut pas écrire dans `/data`.
 
-## Documentation de référence
+## Configuration actuelle de `plugins.ini`
 
-La [matrice sandbox / PRX](docs/privilege-access-evidence.md) regroupe l’inventaire demandé pour Kodi/VLC, les résultats vérifiés et les limites des tests : USB, stockage, DVD/Blu-ray, températures, réseau, addons, JIT, fonctions système et décodage multimédia. Les capacités marquées non testées ne sont pas présentées comme acquises.
+Le fichier actif n’a pas de section `[default]`. Le PRX est chargé pour `GHPR00002`, `KODI02200` et `VLCP03024`. `GHPR00001` est volontairement absent pour rester sans privilèges. L’entrée existante de `yt_adblock.prx` sous `CUSA01015` est conservée.
+
+Cette configuration donne les privilèges à Kodi et VLC au démarrage via GoldHEN. Aucun appel syscall 500 supplémentaire dans leurs sources n’est nécessaire avec ce mode. Les autres applications ne chargent plus ce PRX tant que leur Title ID n’est pas ajouté. Le modèle exact est dans [plugins.ini.probe-test](config/plugins.ini.probe-test).
+
+## Mesures de la sonde
+
+La sonde consigne l’identité UID/GID, les chemins système et USB, la lecture d’un petit fichier témoin USB, l’ouverture en lecture seule de quelques périphériques, les sysctl, les interfaces réseau, un bind TCP sur le port 80, les adhésions multicast mDNS/SSDP et la création d’un socket raw ICMP sans envoyer de paquet.
+
+Pour la température, elle essaie les symboles libkernel puis les IOCTL documentés de `/dev/sbi` : CPU `0x4004A501` et SoC `0xC008A502` (IDs 0 à 15, borne de sécurité). Les appels de ventilateur/ICC, les lectures de disque et les écritures système ne sont pas exécutés. Une transition mémoire RW vers RX est mesurée, mais aucun code généré n’est exécuté.
 
 ## État
 
-- 🟢 PRX final chargé dans GHPR00001; plugin_load retourne 0 et la sonde Off relève UID 0.
-- 🟢 L’utilisateur confirme le démarrage privilégié d’autres applications avec [default]; Title IDs et klogs détaillés restent à consigner.
-- 🟢 Accès à `/mnt/usb0` et lecture du témoin confirmés dans cette sonde.
-- 🟢 `plugins.ini` relu par FTP après ajout de `[default]`; l’entrée existante de yt_adblock est préservée.
-- 🟢 Aucun message de diagnostic jailbreak_rc n’est émis par le PRX silencieux.
-- 🟠 Température non qualifiée : la sonde actuelle n’a pas appelé les fonctions de température ni les IOCTL de `/dev/sbi`.
-- ⚪ Décodage vidéo/audio, réseau multicast, lecteurs optiques, addons Kodi et opérations matérielles restent des tests séparés.
+- 🟢 Sources recompilées avec le runtime PS4-Kit actuel; les deux PKG 01.02 passent `pkg_validate`.
+- 🟢 Les deux PKG ont été transférés dans `/data/pkg`; tailles et SHA-256 relus après transfert.
+- 🟢 `plugins.ini` ciblé installé et relu octet par octet; sauvegarde sur la PS4 : `/data/GoldHEN/plugins.ini.backup-privilege-probes-20261231-01`.
+- ⚪ Les nouvelles sondes n’ont pas encore été installées/lancées sur la console. Les mesures de température, réseau et accès sans PRX restent à confirmer par les rapports de cette version.
+- ⚪ La visibilité d’un nœud ou un UID 0 ne prouve pas à lui seul que toutes les opérations associées sont permises.

@@ -12,7 +12,7 @@ Les deux PKG ont été lancés avant la configuration du PRX expérimental. Dans
 - [Rapport initial Startup Off](evidence/2026-12-31-startup-off.log)
 - [Rapport initial Startup On](evidence/2026-12-31-startup-on.log)
 
-### PRX silencieux chargé dans Startup Off (GHPR00001)
+### Preuve historique du PRX chargé depuis [default]
 
 Le test final du 31 décembre a lancé la sonde Startup Off avec le PRX GoldHEN en [default]. Le klog confirme que le loader a chargé le plugin, résolu plugin_load et terminé son appel avec le code 0; aucune chaîne de diagnostic propre au plugin n’est émise.
 
@@ -23,11 +23,26 @@ La comparaison de packaging a aussi identifié l’artefact requis : envoyer le 
 - [Klog de chargement du PRX silencieux](evidence/2026-12-31-plugin-off-klog.txt)
 - [Rapport complet de la sonde Startup Off](evidence/2026-12-31-startup-off-plugin-default-final.log)
 
-### Chargement automatique pour les autres titres
+### Configuration courante par Title ID
 
-À la demande de l’utilisateur, plugins.ini a été remplacé par une entrée [default] pour le PRX. L’entrée préexistante de yt_adblock.prx pour CUSA01015 est conservée. La configuration a été relue par FTP et comparée octet par octet. Une copie antérieure est conservée sur la PS4 sous /data/GoldHEN/plugins.ini.backup-20261231-default-all.
+La configuration précédente plaçait le PRX sous [default] et a confirmé le chargement dans GHPR00001 ainsi que dans d’autres applications. Pour comparer une sonde avec et sans PRX, cette section globale a été retirée. Le fichier actif contient maintenant des sections exactes pour GHPR00002, KODI02200 et VLCP03024; GHPR00001 n’a aucune entrée de chargement. L’entrée préexistante de yt_adblock.prx pour CUSA01015 reste présente.
 
-Le test de la sonde GHPR00001 confirme le chargement du PRX et l’élévation du processus. L’utilisateur confirme également que d’autres applications démarrent avec les privilèges lorsque [default] est actif. Les Title IDs et klogs de ces applications ne sont pas joints individuellement ici; ce résultat est donc consigné comme validation utilisateur, sans prétendre qu’il couvre toutes les applications ou tous les sous-systèmes Orbis.
+Le fichier a été sauvegardé sur la console puis relu après remplacement. Sa copie de retour arrière est /data/GoldHEN/plugins.ini.backup-privilege-probes-20261231-01. Le même exemple versionné est disponible dans [config/plugins.ini.probe-test](../config/plugins.ini.probe-test).
+
+Kodi et VLC obtiennent le PRX au démarrage par leur Title ID. Le mode choisi n’ajoute pas d’appel au syscall 500 dans les sources des applications; le Plugin Loader injecte le PRX avant le démarrage du processus. Les autres applications ne sont plus ciblées par ce PRX tant que leur Title ID n’est pas ajouté.
+
+### Sondes jumelles reconstruites en 01.02
+
+Les deux PKG ont été recompilés avec le même export runtime PS4-Kit actuel et sans initialisation GoldHEN dans le binaire. GHPR00001 est le témoin sans entrée PRX; GHPR00002 reçoit le PRX dans sa section Title ID. Les PKG ont passé pkg_validate et ont été transférés vers /data/pkg. SHA-256 relu après transfert :
+
+| PKG | SHA-256 |
+|---|---|
+| GHPR00001-privileges-off-01.02.pkg | 3831bffd462cf390c4ed0099dd43308cfa96771fe730731245d41a1a155c8686 |
+| GHPR00002-privileges-on-01.02.pkg | 73b5e3359a82d463f6cd4f5533b47223c726259131efce7b71f32d922768b4f6 |
+
+La nouvelle sonde tente les symboles de température puis les IOCTL non mutateurs de /dev/sbi (CPU 0x4004A501; SoC 0xC008A502, IDs bornés à 0–15). Elle corrige aussi la lecture de hw.ncpu, énumère uniquement nom/famille des interfaces, tente bind TCP/80, rejoint temporairement les groupes multicast mDNS/SSDP et ouvre un socket raw ICMP sans émettre de paquet. Le rapport complet est écrit dans /data ou, pour le témoin sandbox, /savedata0; il est également copié vers stdout pour klog.
+
+Ces PKG n’ont pas encore été installés ni relancés sur la console. Les résultats matériels de cette version restent donc à obtenir; les résultats consignés ci-dessous proviennent des versions historiques et ne doivent pas être attribués aux nouveaux PKG.
 
 ## Inventaire demandé : capacités et niveau de preuve
 
@@ -43,12 +58,12 @@ Légende : **✅ observé** sur la PS4 dans le contexte indiqué; **⚪ non test
 | USB / périphériques | `/dev/ugen*`, `/dev/uhid*`, claviers, récepteurs IR/CEC | ⚪ Non testés. | ⚪ Non testés. Aucun accès brut aux périphériques USB n’a été tenté. |
 | Lecteur optique / disques | `/dev/cd0`, DVD/BD, ISO, libdvdread/libdvdcss | Le nœud était absent dans le rapport initial. | ✅ `stat/open(O_RDONLY)` réussissent sur `/dev/cd0` dans le rapport PRX. Aucun ioctl, lecture de secteur, décodage ou test de disque n’a été fait; cela ne prouve pas la lecture DVD/Blu-ray. |
 | Disques internes | `/dev/da0`, `/dev/ada0`, partitions brutes | Nœuds ciblés absents initialement. | `/dev/da0` s’ouvre en lecture seule; `/dev/ada0` reste absent. Aucun octet n’a été lu/écrit et aucune partition n’a été modifiée. |
-| Température | `sceKernelGetCpuTemperature`, `sceKernelGetSocSensorTemperature` | ⚪ Le symbole n’a pas été résolu. | ⚪ Toujours pas qualifié. La sonde cherche les noms avec `dlsym` dans `RTLD_DEFAULT`, puis dans quelques modules `libkernel*.sprx`; elle ne les trouve pas et n’appelle donc pas les fonctions. |
-| Température | IOCTL `/dev/sbi` | Non tenté. | Non tenté, même si le nœud s’ouvre en lecture seule. Les références communautaires donnent CPU `0x4004A501` et SoC `0xC008A502`; il faut vérifier la structure, les retours et le firmware avant d’en faire une sonde dédiée. |
+| Température | `sceKernelGetCpuTemperature`, `sceKernelGetSocSensorTemperature` | ⚪ L’ancienne sonde ne résolvait pas les symboles. | ⚪ Le code 01.02 réessaie les symboles puis les IOCTL /dev/sbi en lecture seule; il n’a pas encore été lancé sur la PS4. |
+| Température | IOCTL `/dev/sbi` | Non tenté dans les rapports initiaux. | Code ajouté en 01.02 : CPU `0x4004A501`, SoC `0xC008A502` avec deux entiers (ID, valeur) et borne 0–15. Disposition SoC encore à confirmer sur la console; aucun résultat de cette version n’est disponible. |
 | Ventilateur, ICC, LED, buzzer, alimentation | `/dev/icc_fan`, `/dev/icc`, ioctl, veille/extinction | Non testés. | `/dev/icc_fan` s’ouvre en lecture seule; `/dev/icc` reste absent. Aucun ioctl ni commande n’a été envoyé. Contrôle du ventilateur, LED, buzzer et alimentation non démontré. |
-| Réseau | TCP/UDP sous 1024, par exemple bind sur 80 | ⚪ Aucun bind testé. La règle générique de FreeBSD ne suffit pas à prouver le comportement d’Orbis. | ⚪ Aucun bind testé. Ne pas conclure que tous les ports 1–65535 sont ouverts. |
-| Réseau | mDNS 5353, SSDP/UPnP 1900, multicast, `getifaddrs` | ⚪ Non testés. | ⚪ Non testés. Aucun groupe multicast rejoint, aucune découverte envoyée. |
-| Réseau | `SOCK_RAW`, ping ICMP, Wake-on-LAN, DNS externe | ⚪ Non testés. | ⚪ Non testés. Le PRX ne garantit ni socket raw ni résolution DNS; DNS dépend aussi de la configuration réseau de la console. |
+| Réseau | TCP port 80 | ⚪ Aucun bind dans les rapports initiaux. | Code 01.02 tente bind puis ferme le socket. Résultat console en attente; EADDRINUSE serait ambigu avec un refus de privilège. |
+| Réseau | mDNS 5353, SSDP/UPnP 1900, multicast, `getifaddrs` | ⚪ Non testés dans les anciens rapports. | Code 01.02 liste les familles/adresses d’interface sans imprimer d’adresse, tente le bind puis une adhésion temporaire à chaque groupe; aucun paquet n’est envoyé/reçu. Résultat console en attente. |
+| Réseau | `SOCK_RAW`, ping ICMP, Wake-on-LAN, DNS externe | ⚪ Non testés dans les anciens rapports. | Code 01.02 tente uniquement l’ouverture puis la fermeture d’un socket ICMP raw; aucun paquet n’est envoyé. Ping, WoL et DNS restent non testés. |
 | Réseau | SMB/NFS en espace utilisateur et montage noyau | ⚪ Kodi/VLC et les montages ne sont pas testés par cette sonde. | ⚪ L’accès USB ne démontre pas le montage SMB/NFS. Les clients en espace utilisateur et les montages système sont deux sujets distincts. |
 | Code | `mmap(PROT_EXEC)`, JIT | 🟠 La sonde initiale a réussi RW puis `mprotect(PROT_READ|PROT_EXEC)` sans PRX. L’affirmation que cette transition est toujours bloquée en sandbox est contredite par cette observation. Aucun code généré n’a été exécuté. | Cette même transition n’est pas une preuve d’exécution JIT complète; aucun JIT n’a été lancé. |
 | Code | Python Kodi, scripts, Lua | ⚪ Kodi et ses extensions ne sont pas testés ici. Python interprété n’a pas besoin de transformer chaque script en code natif exécutable. | ⚪ Le succès du syscall ne prouve pas le fonctionnement des extensions Python ou Lua. |
