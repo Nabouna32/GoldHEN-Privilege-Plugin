@@ -11,7 +11,7 @@ Ce dépôt compare les runtimes PS4-Kit GoldHEN startup Off et On avec la même 
 
 Avec On, le constructeur du runtime PS4-Kit appelle le syscall 500, commande 2, avant main(). Avec Off, le constructeur est retiré du runtime lié à la sonde. La sonde elle-même ne déclenche pas la commande 2.
 
-## 🔎 Mesures en lecture seule
+Voir [les résultats des sondes et la matrice des accès](docs/privilege-access-evidence.md) pour les deux rapports PS4 et l’état des affirmations réseau, matériels et Kodi.\n\n## 🔎 Mesures en lecture seule
 
 Chaque rapport relève :
 
