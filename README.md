@@ -60,6 +60,7 @@ La compilation utilise le checkout source PS4-Kit, LLVM 23.1.8, le GoldHEN Plugi
 
 - 🟢 Une source commune conserve la comparaison Off/On.
 - 🟢 La sonde couvre USB, répertoires système, appareils, température, sysctl et mmap RX.
-- 🟢 Les deux PKG ont été compilés depuis PS4-Kit main 990f0f6 et validés par PkgTool.Core.
-- 🟢 Les PKG ont été transférés dans /data/pkg et téléchargés à nouveau pour comparaison octet pour octet.
-- ⚪ Comparaison matérielle par le propriétaire.
+- 🟢 Les deux PKG ont été compilés depuis PS4-Kit main 990f0f6, validés par PkgTool.Core et vérifiés après transfert.
+- 🔴 Les rapports console Off/On sont identiques : UID/EUID=1, /mnt/usb0–7 ENOENT, température non résolue.
+- ⚪ Le résultat/errno du syscall 500 du constructeur reste à exposer pour isoler l’échec.
+- 🟠 La lecture hw.ncpu est mal formatée dans cette version de la sonde; voir les rapports bruts et la matrice.
