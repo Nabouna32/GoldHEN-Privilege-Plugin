@@ -14,7 +14,7 @@
 
 int main(void)
 {
-    const char *canary = "/data/GoldHEN/plugins/.gh_probe_canary";
+    const char *canary = "/mnt/usb0/probe_result_normal.txt";
     errno = 0;
     int fd = open(canary, O_RDONLY);
     int open_errno = errno;

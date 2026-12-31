@@ -7,6 +7,7 @@ OUTPUT_DIR="$ROOT_DIR/bin/goldhen-probes"
 PS4_KIT_SDK="${PS4_KIT_SDK:-${SDK:-${OO_PS4_TOOLCHAIN:-}}}"
 PS4_KIT_SOURCE="${PS4_KIT_SOURCE:-}"
 PS4_KIT_RUNTIME_OFF="${PS4_KIT_RUNTIME_OFF:-}"
+PS4_KIT_RUNTIME_ON="${PS4_KIT_RUNTIME_ON:-$HOME/dev/build/goldhen-probes/runtime-on-source}"
 GOLDHEN_SDK="${GOLDHEN_SDK:-${GH_SDK:-}}"
 CLANG="${CLANG:-clang-23}"
 LD="${LD:-ld.lld-23}"
@@ -71,87 +72,66 @@ build_plugin() {
     printf 'Built plugin: %s\n' "$output"
 }
 
-set_sfo_entry() {
-    "$PKGTOOL" sfo_setentry "$1" "$2" --type "$3" --maxsize "$4" --value "$5" >/dev/null
-}
-
 build_probe_package() {
     local name="$1" title_id="$2" title="$3" label="$4"
     local stage="$BUILD_DIR/stage/$name"
-    local content_id="IV0000-${title_id}_00-${label}"
-    local package="$OUTPUT_DIR/packages/$content_id.pkg"
+    local package="$OUTPUT_DIR/packages/IV0000-${title_id}_00-${label}.pkg"
 
     mkdir -p "$stage/sce_sys" "$OUTPUT_DIR/packages"
     cp "$ROOT_DIR/assets/icon0.png" "$stage/sce_sys/icon0.png"
-    "$PKGTOOL" sfo_new "$stage/sce_sys/param.sfo"
-    set_sfo_entry "$stage/sce_sys/param.sfo" APP_TYPE Integer 4 1
-    set_sfo_entry "$stage/sce_sys/param.sfo" ATTRIBUTE Integer 4 2
-    set_sfo_entry "$stage/sce_sys/param.sfo" CATEGORY Utf8 4 gd
-    set_sfo_entry "$stage/sce_sys/param.sfo" SYSTEM_VER Integer 4 0
-    set_sfo_entry "$stage/sce_sys/param.sfo" APP_VER Utf8 8 01.01
-    set_sfo_entry "$stage/sce_sys/param.sfo" CONTENT_ID Utf8 48 "$content_id"
-    set_sfo_entry "$stage/sce_sys/param.sfo" DOWNLOAD_DATA_SIZE Integer 4 0
-    set_sfo_entry "$stage/sce_sys/param.sfo" TITLE Utf8 128 "$title"
-    set_sfo_entry "$stage/sce_sys/param.sfo" TITLE_ID Utf8 12 "$title_id"
-    set_sfo_entry "$stage/sce_sys/param.sfo" VERSION Utf8 8 01.01
-
-    (cd "$stage" && "$CREATE_GP4" -out pkg.gp4 -content-id="$content_id" \
-        -files "eboot.bin sce_sys/icon0.png sce_sys/param.sfo")
-    (cd "$stage" && "$PKGTOOL" pkg_build pkg.gp4 "$OUTPUT_DIR/packages")
+    OPENORBIS="$OPENORBIS" PKGTOOL="$PKGTOOL" GP4_FILES_MODE=1 \
+        bash "$PS4_KIT_SOURCE/scripts/make-pkg.sh" "$stage" "$title_id" "$title" 01.01 "$label" "$OUTPUT_DIR/packages"
     "$PKGTOOL" pkg_validate "$package" >/dev/null
     printf 'Built and validated probe: %s\n' "$package"
 }
-
-prepare_startup_off_sdk() {
+prepare_runtime_sdk() {
+    local mode="$1" runtime_dir="$2"
     [[ -n "$PS4_KIT_SOURCE" ]] || die "set PS4_KIT_SOURCE to the existing PS4-Kit checkout in WSL"
     [[ -f "$PS4_KIT_SOURCE/toolchain/export-sdk.py" ]] || die "PS4_KIT_SOURCE is not a PS4-Kit checkout: $PS4_KIT_SOURCE"
-    [[ -n "$PS4_KIT_RUNTIME_OFF" ]] || die "set PS4_KIT_RUNTIME_OFF to a WSL ext4 directory for the GoldHEN-off runtime"
-    [[ "$PS4_KIT_RUNTIME_OFF" == /* && ! -L "$PS4_KIT_RUNTIME_OFF" ]] || die "PS4_KIT_RUNTIME_OFF must be an absolute, non-symlink WSL path"
+    [[ "$mode" == on || "$mode" == off ]] || die "runtime mode must be on or off"
+    [[ -n "$runtime_dir" ]] || die "set a runtime output path for mode $mode"
+    [[ "$runtime_dir" == /* && ! -L "$runtime_dir" ]] || die "runtime output must be an absolute, non-symlink WSL path"
 
-    local sdk_off="$BUILD_DIR/sdk-goldhen-off"
-    [[ "$sdk_off" == "$BUILD_DIR/"* ]] || die "unsafe generated SDK path"
-    [[ ! -L "$BUILD_DIR" ]] || die "refusing to build through a symlinked output directory"
-    if [[ -f "$PS4_KIT_RUNTIME_OFF/lib/kit-core.o" ]]; then
-        :
-    elif [[ ! -e "$PS4_KIT_RUNTIME_OFF" ]]; then
-        mkdir -p "$(dirname "$PS4_KIT_RUNTIME_OFF")"
-        PATH="$(dirname "$CLANG"):$PATH" python3 -B "$PS4_KIT_SOURCE/toolchain/export-sdk.py" runtime \
-            --sdk "$PS4_KIT_SDK" --output "$PS4_KIT_RUNTIME_OFF" --goldhen-startup off >&2
-    else
-        die "runtime output exists but has no lib/kit-core.o: $PS4_KIT_RUNTIME_OFF"
-    fi
+    [[ "$runtime_dir" != "/" && "$runtime_dir" != "$PS4_KIT_SDK" && "$runtime_dir" != "$PS4_KIT_SOURCE" ]] || die "unsafe runtime output path: $runtime_dir"
+    [[ ! -L "$runtime_dir" ]] || die "refusing a symlinked runtime output: $runtime_dir"
+    rm -rf -- "$runtime_dir"
+    mkdir -p "$(dirname "$runtime_dir")"
+    PATH="$(dirname "$CLANG"):$PATH" python3 -B "$PS4_KIT_SOURCE/toolchain/export-sdk.py" runtime \
+        --sdk "$PS4_KIT_SDK" --output "$runtime_dir" --goldhen-startup "$mode" >&2
 
-    rm -rf -- "$sdk_off"
-    mkdir -p "$sdk_off/bin" "$sdk_off/lib"
+    local sdk_variant="$BUILD_DIR/sdk-goldhen-$mode"
+    [[ "$sdk_variant" == "$BUILD_DIR/"* ]] || die "unsafe generated SDK path"
+    [[ ! -L "$BUILD_DIR" && ! -L "$sdk_variant" ]] || die "refusing to build through a symlinked output directory"
+    rm -rf -- "$sdk_variant"
+    mkdir -p "$sdk_variant/bin" "$sdk_variant/lib"
     local entry name
     for entry in "$PS4_KIT_SDK"/*; do
         name="${entry##*/}"
         [[ "$name" == bin || "$name" == lib ]] && continue
-        ln -s "$entry" "$sdk_off/$name"
+        ln -s "$entry" "$sdk_variant/$name"
     done
     for entry in "$PS4_KIT_SDK/bin"/*; do
         name="${entry##*/}"
         if [[ "$name" == ps4-kit-cc || "$name" == ps4-kit-c++ ]]; then
-            cp "$entry" "$sdk_off/bin/$name"
+            cp "$entry" "$sdk_variant/bin/$name"
         else
-            ln -s "$entry" "$sdk_off/bin/$name"
+            ln -s "$entry" "$sdk_variant/bin/$name"
         fi
     done
-    cp -as "$PS4_KIT_SDK/lib/." "$sdk_off/lib/"
-    rm "$sdk_off/lib/kit-core.o"
-    cp "$PS4_KIT_RUNTIME_OFF/lib/kit-core.o" "$sdk_off/lib/kit-core.o"
-    printf '%s\n' "$sdk_off"
+    cp -as "$PS4_KIT_SDK/lib/." "$sdk_variant/lib/"
+    rm "$sdk_variant/lib/kit-core.o"
+    cp "$runtime_dir/lib/kit-core.o" "$sdk_variant/lib/kit-core.o"
+    printf '%s\n' "$sdk_variant"
 }
-
 build_probes() {
     [[ -n "$PKGTOOL" ]] || die "set PKGTOOL to the PS4 Kit PkgTool.Core executable"
-    [[ -n "$CREATE_GP4" ]] || die "set CREATE_GP4 to the OpenOrbis create-gp4 executable"
+    [[ -n "$OPENORBIS" ]] || die "set OPENORBIS to the OpenOrbis toolchain used for packaging"
+    [[ -x "$OPENORBIS/bin/linux/create-gp4" ]] || die "OpenOrbis is missing bin/linux/create-gp4: $OPENORBIS"
     PKGTOOL="$(need_exe "$PKGTOOL")"
-    CREATE_GP4="$(need_exe "$CREATE_GP4")"
 
-    local sdk_on="$PS4_KIT_SDK"
-    local sdk_off
-    sdk_off="$(prepare_startup_off_sdk)"
+    local sdk_off sdk_on
+    sdk_off="$(prepare_runtime_sdk off "$PS4_KIT_RUNTIME_OFF")"
+    sdk_on="$(prepare_runtime_sdk on "$PS4_KIT_RUNTIME_ON")"
     local off="$BUILD_DIR/probes/startup-off"
     local on="$BUILD_DIR/probes/startup-on"
     mkdir -p "$off" "$on"
@@ -172,7 +152,6 @@ build_probes() {
     build_probe_package startup_off GHPR00001 "GoldHEN Startup Off" GHPRPLAIN0000000
     build_probe_package startup_on GHPR00002 "GoldHEN Startup On" GHPRSDK000000000
 }
-
 case "${1:-all}" in
     all)
         build_probes
