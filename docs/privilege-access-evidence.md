@@ -12,14 +12,16 @@ Les deux PKG ont été lancés avant la configuration du PRX expérimental. Dans
 - [Rapport initial Startup Off](evidence/2026-12-31-startup-off.log)
 - [Rapport initial Startup On](evidence/2026-12-31-startup-on.log)
 
-### PRX chargé dans Startup Off (GHPR00001)
+### PRX silencieux chargé dans Startup Off (GHPR00001)
 
-Le premier essai associait `/data/GoldHEN/plugins/gh_auto_jailbreak.prx` au Title ID `GHPR00001`. Le klog a ensuite montré le chargement du plugin, son retour `jailbreak_rc=0`, puis la sonde a relevé UID/EUID/GID/EGID=0.
+Le test final du 31 décembre a lancé la sonde Startup Off avec le PRX GoldHEN en [default]. Le klog confirme que le loader a chargé le plugin, résolu plugin_load et terminé son appel avec le code 0; aucune chaîne de diagnostic propre au plugin n’est émise.
 
-Le rapport courant montrait aussi `/mnt/usb0`, `/user`, `/system_data` et `/system_data/priv/mms/app.db`; la sonde a lu le fichier témoin USB. `/dev/sbi`, `/dev/icc_fan`, `/dev/cd0` et `/dev/da0` ont réussi aux appels stat/open en lecture seule. `/dev/icc` et `/dev/ada0` sont restés absents. Aucun ioctl, changement matériel ni lecture de disque n’a été tenté.
+Le rapport de la sonde confirme UID/EUID/GID/EGID=0. Le témoin USB a été lu (63 octets); /user, /system_data, /system_data/priv/mms/app.db et /mnt/usb0 sont visibles par les opérations testées. /dev/sbi, /dev/icc_fan, /dev/cd0 et /dev/da0 réussissent stat/access/open en lecture seule. /dev/icc et /dev/ada0 restent absents. Les symboles CPU/SoC restent introuvables même dans ce contexte élevé; aucune fonction de température n’a été appelée.
 
-- [Extrait klog du chargement et du résultat PRX](evidence/2026-12-31-plugin-off-klog.txt)
-- Rapport courant sur la PS4 : `/data/gh_probe_startup_off.txt`
+La comparaison de packaging a aussi identifié l’artefact requis : envoyer le fichier final produit par create-fself (.prx). Le .oelf intermédiaire était rejeté par le Plugin Loader avec 0x80020008. Après transfert du .prx final, le klog confirme Loaded 1 plugin(s). Le fichier relu sur la PS4 est un PRX Orbis sans table de sections; les deux chaînes de diagnostic demandées sont absentes.
+
+- [Klog de chargement du PRX silencieux](evidence/2026-12-31-plugin-off-klog.txt)
+- [Rapport complet de la sonde Startup Off](evidence/2026-12-31-startup-off-plugin-default-final.log)
 
 ### Chargement automatique pour les autres titres
 
