@@ -5,6 +5,8 @@ ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="$ROOT_DIR/build/goldhen-probes"
 OUTPUT_DIR="$ROOT_DIR/bin/goldhen-probes"
 PS4_KIT_SDK="${PS4_KIT_SDK:-${SDK:-${OO_PS4_TOOLCHAIN:-}}}"
+PS4_KIT_SOURCE="${PS4_KIT_SOURCE:-}"
+PS4_KIT_RUNTIME_OFF="${PS4_KIT_RUNTIME_OFF:-}"
 GOLDHEN_SDK="${GOLDHEN_SDK:-${GH_SDK:-}}"
 CLANG="${CLANG:-clang-23}"
 LD="${LD:-ld.lld-23}"
@@ -34,6 +36,7 @@ need_exe() {
 CLANG="$(need_exe "$CLANG")"
 LD="$(need_exe "$LD")"
 CREATE_FSELF="$(need_exe "$CREATE_FSELF")"
+export PATH="$(dirname "$CLANG"):$PATH"
 export PS4_KIT_MODE OO_PS4_TOOLCHAIN="$PS4_KIT_SDK"
 export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT="${DOTNET_SYSTEM_GLOBALIZATION_INVARIANT:-1}"
 
@@ -85,12 +88,12 @@ build_probe_package() {
     set_sfo_entry "$stage/sce_sys/param.sfo" ATTRIBUTE Integer 4 2
     set_sfo_entry "$stage/sce_sys/param.sfo" CATEGORY Utf8 4 gd
     set_sfo_entry "$stage/sce_sys/param.sfo" SYSTEM_VER Integer 4 0
-    set_sfo_entry "$stage/sce_sys/param.sfo" APP_VER Utf8 8 01.00
+    set_sfo_entry "$stage/sce_sys/param.sfo" APP_VER Utf8 8 01.01
     set_sfo_entry "$stage/sce_sys/param.sfo" CONTENT_ID Utf8 48 "$content_id"
     set_sfo_entry "$stage/sce_sys/param.sfo" DOWNLOAD_DATA_SIZE Integer 4 0
     set_sfo_entry "$stage/sce_sys/param.sfo" TITLE Utf8 128 "$title"
     set_sfo_entry "$stage/sce_sys/param.sfo" TITLE_ID Utf8 12 "$title_id"
-    set_sfo_entry "$stage/sce_sys/param.sfo" VERSION Utf8 8 01.00
+    set_sfo_entry "$stage/sce_sys/param.sfo" VERSION Utf8 8 01.01
 
     (cd "$stage" && "$CREATE_GP4" -out pkg.gp4 -content-id="$content_id" \
         -files "eboot.bin sce_sys/icon0.png sce_sys/param.sfo")
@@ -99,29 +102,75 @@ build_probe_package() {
     printf 'Built and validated probe: %s\n' "$package"
 }
 
+prepare_startup_off_sdk() {
+    [[ -n "$PS4_KIT_SOURCE" ]] || die "set PS4_KIT_SOURCE to the existing PS4-Kit checkout in WSL"
+    [[ -f "$PS4_KIT_SOURCE/toolchain/export-sdk.py" ]] || die "PS4_KIT_SOURCE is not a PS4-Kit checkout: $PS4_KIT_SOURCE"
+    [[ -n "$PS4_KIT_RUNTIME_OFF" ]] || die "set PS4_KIT_RUNTIME_OFF to a WSL ext4 directory for the GoldHEN-off runtime"
+    [[ "$PS4_KIT_RUNTIME_OFF" == /* && ! -L "$PS4_KIT_RUNTIME_OFF" ]] || die "PS4_KIT_RUNTIME_OFF must be an absolute, non-symlink WSL path"
+
+    local sdk_off="$BUILD_DIR/sdk-goldhen-off"
+    [[ "$sdk_off" == "$BUILD_DIR/"* ]] || die "unsafe generated SDK path"
+    [[ ! -L "$BUILD_DIR" ]] || die "refusing to build through a symlinked output directory"
+    if [[ -f "$PS4_KIT_RUNTIME_OFF/lib/kit-core.o" ]]; then
+        :
+    elif [[ ! -e "$PS4_KIT_RUNTIME_OFF" ]]; then
+        mkdir -p "$(dirname "$PS4_KIT_RUNTIME_OFF")"
+        PATH="$(dirname "$CLANG"):$PATH" python3 -B "$PS4_KIT_SOURCE/toolchain/export-sdk.py" runtime \
+            --sdk "$PS4_KIT_SDK" --output "$PS4_KIT_RUNTIME_OFF" --goldhen-startup off >&2
+    else
+        die "runtime output exists but has no lib/kit-core.o: $PS4_KIT_RUNTIME_OFF"
+    fi
+
+    rm -rf -- "$sdk_off"
+    mkdir -p "$sdk_off/bin" "$sdk_off/lib"
+    local entry name
+    for entry in "$PS4_KIT_SDK"/*; do
+        name="${entry##*/}"
+        [[ "$name" == bin || "$name" == lib ]] && continue
+        ln -s "$entry" "$sdk_off/$name"
+    done
+    for entry in "$PS4_KIT_SDK/bin"/*; do
+        name="${entry##*/}"
+        if [[ "$name" == ps4-kit-cc || "$name" == ps4-kit-c++ ]]; then
+            cp "$entry" "$sdk_off/bin/$name"
+        else
+            ln -s "$entry" "$sdk_off/bin/$name"
+        fi
+    done
+    cp -as "$PS4_KIT_SDK/lib/." "$sdk_off/lib/"
+    rm "$sdk_off/lib/kit-core.o"
+    cp "$PS4_KIT_RUNTIME_OFF/lib/kit-core.o" "$sdk_off/lib/kit-core.o"
+    printf '%s\n' "$sdk_off"
+}
+
 build_probes() {
     [[ -n "$PKGTOOL" ]] || die "set PKGTOOL to the PS4 Kit PkgTool.Core executable"
     [[ -n "$CREATE_GP4" ]] || die "set CREATE_GP4 to the OpenOrbis create-gp4 executable"
     PKGTOOL="$(need_exe "$PKGTOOL")"
     CREATE_GP4="$(need_exe "$CREATE_GP4")"
 
-    local plain="$BUILD_DIR/probes/plain"
-    local sdk="$BUILD_DIR/probes/sdk"
-    mkdir -p "$plain" "$sdk"
+    local sdk_on="$PS4_KIT_SDK"
+    local sdk_off
+    sdk_off="$(prepare_startup_off_sdk)"
+    local off="$BUILD_DIR/probes/startup-off"
+    local on="$BUILD_DIR/probes/startup-on"
+    mkdir -p "$off" "$on"
 
-    "$PS4_KIT_SDK/bin/ps4-kit-cc" "$ROOT_DIR/probes/probe_plain.c" -o "$plain/probe_plain.elf"
-    "$PS4_KIT_SDK/bin/ps4-kit-cc" -I"$GOLDHEN_SDK/include" \
-        "$ROOT_DIR/probes/probe_sdk.c" "$GOLDHEN_SDK/source/GoldHEN.c" \
-        "$GOLDHEN_SDK/source/Syscall.c" -o "$sdk/probe_sdk.elf"
+    "$sdk_off/bin/ps4-kit-cc" -DPROBE_NAME=\"goldhen_startup_off\" \
+        -DPROBE_REPORT_PATH=\"/data/gh_probe_startup_off.txt\" \
+        "$ROOT_DIR/probes/probe_startup.c" -o "$off/probe_startup_off.elf"
+    "$sdk_on/bin/ps4-kit-cc" -DPROBE_NAME=\"goldhen_startup_on\" \
+        -DPROBE_REPORT_PATH=\"/data/gh_probe_startup_on.txt\" \
+        "$ROOT_DIR/probes/probe_startup.c" -o "$on/probe_startup_on.elf"
 
-    mkdir -p "$BUILD_DIR/stage/plain" "$BUILD_DIR/stage/sdk"
-    "$CREATE_FSELF" -in="$plain/probe_plain.elf" -out="$plain/probe_plain.oelf" \
-        -eboot="$BUILD_DIR/stage/plain/eboot.bin" -paid=0x3800000000000011
-    "$CREATE_FSELF" -in="$sdk/probe_sdk.elf" -out="$sdk/probe_sdk.oelf" \
-        -eboot="$BUILD_DIR/stage/sdk/eboot.bin" -paid=0x3800000000000011
+    mkdir -p "$BUILD_DIR/stage/startup_off" "$BUILD_DIR/stage/startup_on"
+    "$CREATE_FSELF" -in="$off/probe_startup_off.elf" -out="$off/probe_startup_off.oelf" \
+        -eboot="$BUILD_DIR/stage/startup_off/eboot.bin" -paid=0x3800000000000011
+    "$CREATE_FSELF" -in="$on/probe_startup_on.elf" -out="$on/probe_startup_on.oelf" \
+        -eboot="$BUILD_DIR/stage/startup_on/eboot.bin" -paid=0x3800000000000011
 
-    build_probe_package plain GHPR00001 "GoldHEN Probe Plain" GHPRPLAIN0000000
-    build_probe_package sdk GHPR00002 "GoldHEN Probe SDK" GHPRSDK000000000
+    build_probe_package startup_off GHPR00001 "GoldHEN Startup Off" GHPRPLAIN0000000
+    build_probe_package startup_on GHPR00002 "GoldHEN Startup On" GHPRSDK000000000
 }
 
 case "${1:-all}" in
