@@ -9,7 +9,7 @@ Ce dépôt compare les runtimes PS4-Kit GoldHEN startup Off et On avec la même 
 | GHPR00001 | --goldhen-startup off | /data/gh_probe_startup_off.txt |
 | GHPR00002 | --goldhen-startup on | /data/gh_probe_startup_on.txt |
 
-Le PKG Off sert maintenant aussi à tester le PRX GoldHEN expérimental. Après ajout de `gh_auto_jailbreak.prx` sous la section `[GHPR00001]` de `/data/GoldHEN/plugins.ini`, le klog a confirmé le chargement, `jailbreak_rc=0`, et la sonde a relevé UID/EUID/GID/EGID à 0, l’accès à `/mnt/usb0` et la lecture du témoin USB. Le résultat complet est consigné dans [la matrice des accès](docs/privilege-access-evidence.md).
+Le PKG Off sert aussi à tester le PRX GoldHEN expérimental. Son premier lancement sous `[GHPR00001]` a confirmé `jailbreak_rc=0`, UID/EUID/GID/EGID à 0 et la lecture du témoin USB. La PS4 est maintenant configurée avec le PRX dans `[default]`, afin que GoldHEN tente de le charger pour tous les titres pris en charge; les prochains lancements des autres titres restent à confirmer par klog. Le résultat complet est consigné dans [la matrice des accès](docs/privilege-access-evidence.md).
 
 Voir [les résultats des sondes et la matrice des accès](docs/privilege-access-evidence.md) pour les deux rapports PS4 et l’état des affirmations réseau, matériels et Kodi.\n\n## 🌡️ Température
 
@@ -34,7 +34,7 @@ La compilation utilise le checkout source PS4-Kit, LLVM 23.1.8, le GoldHEN Plugi
 
 - 🟢 Les rapports de base Off/On ont été récupérés et conservés.
 - 🟢 Le PRX GoldHEN est chargé pour GHPR00001 : klog `jailbreak_rc=0`, `plugin_load exit successful`.
-- 🟢 Avec le PRX, le rapport Off indique UID/EUID/GID/EGID=0, voit `/mnt/usb0` et lit le témoin USB.
+- 🟢 Avec le PRX sur GHPR00001, le rapport Off indique UID/EUID/GID/EGID=0, voit `/mnt/usb0` et lit le témoin USB.\n- 🟠 Le PRX est maintenant dans `[default]`; la réussite sur les autres titres reste à confirmer.
 - 🟠 Les températures ne sont pas qualifiées : les symboles recherchés restent introuvables dans la sonde.
 - 🟠 Quelques nœuds `/dev` et `/app0` restent absents dans la vue de ce processus.
 - ⚪ Le PKG Startup On n’a pas été relancé dans cette passe; la réussite du test PRX est déjà démontrée par Startup Off.
