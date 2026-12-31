@@ -9,7 +9,7 @@ Ces deux premiers rapports ont été recueillis avant le chargement du PRX expé
 
 ## Essai du PRX sur Startup Off
 
-Le PRX `/data/GoldHEN/plugins/gh_auto_jailbreak.prx` a été associé au Title ID `GHPR00001` dans `/data/GoldHEN/plugins.ini`. Le klog du lancement confirme le chargement et l’exécution du hook :
+Lors du premier essai, le PRX `/data/GoldHEN/plugins/gh_auto_jailbreak.prx` était associé au Title ID `GHPR00001`. À la demande de l’utilisateur, la configuration PS4 a ensuite été vérifiée et remplacée par une entrée `[default]` pour que GoldHEN tente de charger ce PRX au lancement de chaque titre pris en charge. La sauvegarde antérieure est conservée sur la console sous `/data/GoldHEN/plugins.ini.backup-20261231-default-all`. L’entrée existante `yt_adblock.prx` de CUSA01015 a été préservée. Le klog du lancement confirme le chargement et l’exécution du hook :
 
 ```text
 [GoldHEN] <Plugins Loader> Started successfully
@@ -66,7 +66,7 @@ Le PRX s’est chargé dans le processus `GHPR00001`, a journalisé `jailbreak_r
 
 Cela ne signifie pas que GoldHEN modifie globalement tous les processus de la console, que tous les chemins sont accessibles, ou que chaque opération réussit. La même sonde rapporte encore `/app0` absent dans cette vue. Ouvrir un nœud avec `O_RDONLY` ne prouve ni que son protocole ioctl fonctionne, ni qu’un DVD/BD peut être extrait, ni que l’écriture est possible.
 
-Le PKG Off n’a pas de constructeur GoldHEN startup intégré, mais le PRX est chargé par le Plugin Loader avant l’entrée de la sonde et exécute lui-même le syscall. Ainsi, une application n’a pas besoin d’être recompilée avec le constructeur du PS4-Kit pour bénéficier de cet effet **si** le Plugin Loader GoldHEN est activé, si le PRX est chargé pour son Title ID (ou depuis `[default]`) et si son initialisation réussit dans ce processus. La configuration actuellement testée ne vise que `GHPR00001`; les autres applications ne sont pas encore couvertes. Le loader officiel recommande les sections par Title ID plutôt que `[default]` pour limiter les effets à chaque jeu/app choisi.
+Le PKG Off n’a pas de constructeur GoldHEN startup intégré, mais le PRX est chargé par le Plugin Loader avant l’entrée de la sonde et exécute lui-même le syscall. Ainsi, une application n’a pas besoin d’être recompilée avec le constructeur du PS4-Kit pour bénéficier de cet effet **si** le Plugin Loader GoldHEN est activé, si le PRX est chargé pour son Title ID ou depuis `[default]`, et si son initialisation réussit dans ce processus. La PS4 a maintenant une entrée `[default]`, donc le loader tentera de charger le PRX pour chaque titre pris en charge au prochain lancement. Le succès est confirmé pour `GHPR00001`; le chargement effectif dans d’autres titres reste à confirmer par leurs klogs. Le loader officiel documente `[default]` pour tous les titres et recommande les sections par Title ID pour limiter le périmètre.
 
 ### Matrice de qualification des affirmations fournies
 
