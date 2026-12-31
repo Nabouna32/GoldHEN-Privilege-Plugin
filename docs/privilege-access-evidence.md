@@ -1,6 +1,6 @@
 # Accès système : sandbox, PRX GoldHEN et preuves sur PS4
 
-**Mis à jour : 2026-12-31 (Europe/Paris)**  
+**Mis à jour : 2027-01-01 (Europe/Paris)**
 Cette page rassemble l’inventaire demandé pour Kodi/VLC et sépare les affirmations générales des résultats réellement observés sur cette PS4. « UID 0 » et « syscall 500 réussi » ne signifient pas que chaque API, périphérique ou opération est automatiquement disponible.
 
 ## Résumé des essais effectués
@@ -42,7 +42,27 @@ Les deux PKG ont été recompilés avec le même export runtime PS4-Kit actuel e
 
 La nouvelle sonde tente les symboles de température puis les IOCTL non mutateurs de /dev/sbi (CPU 0x4004A501; SoC 0xC008A502, IDs bornés à 0–15). Elle corrige aussi la lecture de hw.ncpu, énumère uniquement nom/famille des interfaces, tente bind TCP/80, rejoint temporairement les groupes multicast mDNS/SSDP et ouvre un socket raw ICMP sans émettre de paquet. Le rapport complet est écrit dans /data ou, pour le témoin sandbox, /savedata0; il est également copié vers stdout pour klog.
 
-Ces PKG n’ont pas encore été installés ni relancés sur la console. Les résultats matériels de cette version restent donc à obtenir; les résultats consignés ci-dessous proviennent des versions historiques et ne doivent pas être attribués aux nouveaux PKG.
+### Résultats réels des sondes 01.02 (1er janvier)
+
+Les deux nouveaux PKG ont été lancés et leurs rapports récupérés par FTP depuis `/data` :
+
+- [Rapport GHPR00001 sans PRX](evidence/2027-01-01-privileges-off.log)
+- [Rapport GHPR00002 avec PRX](evidence/2027-01-01-privileges-on.log)
+
+| Vérification | GHPR00001 sans PRX | GHPR00002 avec PRX |
+|---|---|---|
+| UID/EUID/GID/EGID | `1/1/1/1` | `0/0/0/0` |
+| Chemins `/user`, `/system_data`, `/system`, `/system_ex`, `/mnt/usb0` | absents (`ENOENT`) | visibles; `/mnt/usb0` listé |
+| Témoin USB | absent | lecture réussie (63 octets) |
+| `/dev/sbi` et température | `/dev/sbi` absent; pas de lecture | CPU `63 °C`; IOCTL SoC réussi pour IDs 0–15, valeurs observées `55–63 °C` |
+| `bind()` TCP port 80 | refusé `EACCES` | réussi |
+| mDNS UDP 5353 | bind refusé `EACCES`; join retourné 0 | bind `EADDRINUSE` (port déjà occupé); join retourné 0 |
+| SSDP UDP 1900 | bind et join réussis | bind et join réussis |
+| Socket raw ICMP | création réussie | création réussie |
+| `getifaddrs()` | `ENOTSUP` | `ENOTSUP` |
+| Transition mémoire RW→RX | réussie, aucun code exécuté | réussie, aucun code exécuté |
+
+Le contraste UID, chemins, témoin USB, `/dev/sbi`, lectures de température et bind TCP/80 confirme l’effet du PRX pour ces opérations testées. La sonde ne prouve pas l’accès universel à tous les sous-systèmes. Le bind mDNS `EADDRINUSE` avec PRX est ambigu car un service occupe déjà le port; l’adhésion multicast renvoyant 0 ne prouve pas à elle seule une découverte fonctionnelle. Les sockets raw ICMP et la transition RW→RX réussissent dans les deux modes. Les symboles de température restent introuvables dans les deux modes; c’est l’IOCTL `/dev/sbi` qui fournit ici les valeurs. Aucun paquet réseau n’a été envoyé et aucun code JIT exécuté.
 
 ## Inventaire demandé : capacités et niveau de preuve
 
@@ -58,12 +78,12 @@ Légende : **✅ observé** sur la PS4 dans le contexte indiqué; **⚪ non test
 | USB / périphériques | `/dev/ugen*`, `/dev/uhid*`, claviers, récepteurs IR/CEC | ⚪ Non testés. | ⚪ Non testés. Aucun accès brut aux périphériques USB n’a été tenté. |
 | Lecteur optique / disques | `/dev/cd0`, DVD/BD, ISO, libdvdread/libdvdcss | Le nœud était absent dans le rapport initial. | ✅ `stat/open(O_RDONLY)` réussissent sur `/dev/cd0` dans le rapport PRX. Aucun ioctl, lecture de secteur, décodage ou test de disque n’a été fait; cela ne prouve pas la lecture DVD/Blu-ray. |
 | Disques internes | `/dev/da0`, `/dev/ada0`, partitions brutes | Nœuds ciblés absents initialement. | `/dev/da0` s’ouvre en lecture seule; `/dev/ada0` reste absent. Aucun octet n’a été lu/écrit et aucune partition n’a été modifiée. |
-| Température | `sceKernelGetCpuTemperature`, `sceKernelGetSocSensorTemperature` | ⚪ L’ancienne sonde ne résolvait pas les symboles. | ⚪ Le code 01.02 réessaie les symboles puis les IOCTL /dev/sbi en lecture seule; il n’a pas encore été lancé sur la PS4. |
-| Température | IOCTL `/dev/sbi` | Non tenté dans les rapports initiaux. | Code ajouté en 01.02 : CPU `0x4004A501`, SoC `0xC008A502` avec deux entiers (ID, valeur) et borne 0–15. Disposition SoC encore à confirmer sur la console; aucun résultat de cette version n’est disponible. |
+| Température | `sceKernelGetCpuTemperature`, `sceKernelGetSocSensorTemperature` | ⚪ Symboles introuvables. | ⚪ Symboles introuvables également; aucune fonction n’a été appelée via ces symboles. Les IOCTL `/dev/sbi` donnent les mesures décrites ci-dessous. |
+| Température | IOCTL `/dev/sbi` | `/dev/sbi` absent; aucun IOCTL exécuté. | ✅ CPU IOCTL `0x4004A501` retourne 63 °C; SoC `0xC008A502` retourne 55–63 °C pour les IDs 0–15. La structure à deux entiers fonctionne sur ce firmware dans ce test. |
 | Ventilateur, ICC, LED, buzzer, alimentation | `/dev/icc_fan`, `/dev/icc`, ioctl, veille/extinction | Non testés. | `/dev/icc_fan` s’ouvre en lecture seule; `/dev/icc` reste absent. Aucun ioctl ni commande n’a été envoyé. Contrôle du ventilateur, LED, buzzer et alimentation non démontré. |
-| Réseau | TCP port 80 | ⚪ Aucun bind dans les rapports initiaux. | Code 01.02 tente bind puis ferme le socket. Résultat console en attente; EADDRINUSE serait ambigu avec un refus de privilège. |
-| Réseau | mDNS 5353, SSDP/UPnP 1900, multicast, `getifaddrs` | ⚪ Non testés dans les anciens rapports. | Code 01.02 liste les familles/adresses d’interface sans imprimer d’adresse, tente le bind puis une adhésion temporaire à chaque groupe; aucun paquet n’est envoyé/reçu. Résultat console en attente. |
-| Réseau | `SOCK_RAW`, ping ICMP, Wake-on-LAN, DNS externe | ⚪ Non testés dans les anciens rapports. | Code 01.02 tente uniquement l’ouverture puis la fermeture d’un socket ICMP raw; aucun paquet n’est envoyé. Ping, WoL et DNS restent non testés. |
+| Réseau | TCP port 80 | Bind refusé avec `EACCES`. | ✅ Bind réussi puis socket fermé. |
+| Réseau | mDNS 5353, SSDP/UPnP 1900, multicast, `getifaddrs` | `getifaddrs` retourne `ENOTSUP`; bind mDNS refusé `EACCES`; bind SSDP et joins retournent 0. | `getifaddrs` retourne aussi `ENOTSUP`; bind mDNS `EADDRINUSE` (service déjà attaché), bind SSDP et joins retournent 0. Aucun paquet n’est envoyé/reçu; découverte réelle non testée. |
+| Réseau | `SOCK_RAW`, ping ICMP, Wake-on-LAN, DNS externe | Création du socket raw ICMP réussie; aucun paquet envoyé. Ping, WoL et DNS non testés. | Création du socket raw ICMP réussie; aucun paquet envoyé. Ping, WoL et DNS non testés. |
 | Réseau | SMB/NFS en espace utilisateur et montage noyau | ⚪ Kodi/VLC et les montages ne sont pas testés par cette sonde. | ⚪ L’accès USB ne démontre pas le montage SMB/NFS. Les clients en espace utilisateur et les montages système sont deux sujets distincts. |
 | Code | `mmap(PROT_EXEC)`, JIT | 🟠 La sonde initiale a réussi RW puis `mprotect(PROT_READ|PROT_EXEC)` sans PRX. L’affirmation que cette transition est toujours bloquée en sandbox est contredite par cette observation. Aucun code généré n’a été exécuté. | Cette même transition n’est pas une preuve d’exécution JIT complète; aucun JIT n’a été lancé. |
 | Code | Python Kodi, scripts, Lua | ⚪ Kodi et ses extensions ne sont pas testés ici. Python interprété n’a pas besoin de transformer chaque script en code natif exécutable. | ⚪ Le succès du syscall ne prouve pas le fonctionnement des extensions Python ou Lua. |

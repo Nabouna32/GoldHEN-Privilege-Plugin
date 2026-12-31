@@ -28,5 +28,6 @@ Pour la température, elle essaie les symboles libkernel puis les IOCTL document
 - 🟢 Sources recompilées avec le runtime PS4-Kit actuel; les deux PKG 01.02 passent `pkg_validate`.
 - 🟢 Les deux PKG ont été transférés dans `/data/pkg`; tailles et SHA-256 relus après transfert.
 - 🟢 `plugins.ini` ciblé installé et relu octet par octet; sauvegarde sur la PS4 : `/data/GoldHEN/plugins.ini.backup-privilege-probes-20261231-01`.
-- ⚪ Les nouvelles sondes n’ont pas encore été installées/lancées sur la console. Les mesures de température, réseau et accès sans PRX restent à confirmer par les rapports de cette version.
-- ⚪ La visibilité d’un nœud ou un UID 0 ne prouve pas à lui seul que toutes les opérations associées sont permises.
+- 🟢 Résultats 01.02 récupérés : GHPR00001 reste UID 1 et échoue sur USB, `/dev/sbi` et bind TCP/80; GHPR00002 passe UID 0, lit le témoin USB et le capteur `/dev/sbi` (CPU 63 °C; SoC 55–63 °C).
+- 🟠 mDNS bind `EADDRINUSE` côté PRX (port occupé); `getifaddrs()` renvoie `ENOTSUP` dans les deux modes. Les sockets raw ICMP et la transition RW→RX réussissent déjà sans PRX; ils ne distinguent pas les modes ici.
+- ⚪ La visibilité d’un nœud ou un UID 0 ne prouve pas à lui seul que toutes les opérations associées sont permises. Les rapports complets sont dans [docs/evidence](docs/evidence/2027-01-01-privileges-off.log) et [le rapport avec PRX](docs/evidence/2027-01-01-privileges-on.log).
