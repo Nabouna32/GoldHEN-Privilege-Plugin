@@ -13,7 +13,7 @@
 attr_public const char *g_pluginName = PLUGIN_NAME;
 attr_public const char *g_pluginDesc = "Experimental per-process GoldHEN jailbreak probe.";
 attr_public const char *g_pluginAuth = "Nabouna32";
-attr_public uint32_t g_pluginVersion = 0x00000101;
+attr_public uint32_t g_pluginVersion = 0x00000100;
 static struct jailbreak_backup g_backup;
 
 attr_public int32_t plugin_load(int32_t argc, const char *argv[])
