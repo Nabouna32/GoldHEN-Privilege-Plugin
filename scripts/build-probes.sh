@@ -79,9 +79,8 @@ build_one() {
     local elf="$BUILD_DIR/$mode/probe.elf"
     local package="$OUTPUT_DIR/packages/IV0000-${title_id}_00-${label}.pkg"
 
-    "$variant/bin/ps4-kit-cc" -DPROBE_NAME="\"goldhen_startup_$mode\"" -DPROBE_REPORT_PATH="\"$report\"" "$ROOT_DIR/probes/probe_startup.c" -o "$elf"
     mkdir -p "$BUILD_DIR/$mode" "$stage/sce_sys" "$OUTPUT_DIR/packages"
-        "$ROOT_DIR/probes/probe_startup.c" -o "$elf"
+    "$variant/bin/ps4-kit-cc" -DPROBE_NAME="\"goldhen_startup_$mode\"" -DPROBE_REPORT_PATH="\"$report\"" "$ROOT_DIR/probes/probe_startup.c" -o "$elf"
     "$CREATE_FSELF" -in="$elf" -out="$BUILD_DIR/$mode/probe.oelf" \
         -eboot="$stage/eboot.bin" -paid=0x3800000000000011
     cp "$ROOT_DIR/assets/icon0.png" "$stage/sce_sys/icon0.png"
