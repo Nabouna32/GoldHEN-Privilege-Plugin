@@ -3,31 +3,35 @@
 **Mis à jour : 2026-12-31 (Europe/Paris)**  
 Cette page sépare les résultats observés sur la PS4 des hypothèses générales sur Orbis. Les deux rapports bruts sont conservés dans le même dossier.
 
-## Résultat des sondes Startup Off/On
+## Comparaison de base Startup Off/On
 
-Les PKG utilisent la même sonde; seul le runtime PS4-Kit diffère par le flag GoldHEN startup. La clé USB est le témoin principal.
+Ces deux premiers rapports ont été recueillis avant le chargement du PRX expérimental. Ils restent identiques sur les mesures importantes : UID/EUID/GID/EGID à 1, chemins USB invisibles, nœuds ciblés absents et symboles de température non résolus. Cette comparaison seule ne permettait pas de savoir si le syscall 500 s’exécutait.
 
-| Mesure | Startup Off | Startup On | Lecture |
-|---|---|---|---|
-| UID / EUID / GID / EGID | 1 / 1 / 1 / 1 | 1 / 1 / 1 / 1 | Aucun changement d’identité visible |
-| /app0, /data | accessibles | accessibles | Chemins témoins accessibles dans les deux modes |
-| /mnt et /mnt/usb0–7 | ENOENT (2) | ENOENT (2) | Le montage USB n’est pas visible dans les deux rapports |
-| Témoin /mnt/usb0/probe_result_normal.txt | ENOENT (2) | ENOENT (2) | Pas de lecture USB possible dans les deux modes |
-| /user, /system_data, pfsmnt | ENOENT (2) | ENOENT (2) | Aucun accès visible par ces chemins |
-| Nœuds /dev testés | stat/open ENOENT (2) | stat/open ENOENT (2) | Les noms testés ne sont pas présents dans la vue du processus |
-| Température CPU / SoC | symbole introuvable | symbole introuvable | L’API n’a pas été appelée; ce test ne dit rien sur son autorisation |
-| kern.osrelease | succès, valeur 0.0-prototype | succès, valeur 0.0-prototype | Lecture sysctl observée |
-| hw.ncpu | valeur binaire affichée comme caractère | valeur binaire affichée comme caractère | Sortie mal formatée; aucune conclusion sur le nombre de cœurs |
-| mmap RW → mprotect RX | succès | succès | Transition autorisée dans les deux modes; aucun code exécuté |
+## Essai du PRX sur Startup Off
 
-Le constructeur GoldHEN startup apparaît dans l’ELF On et n’apparaît pas dans l’ELF Off. Cela vérifie la liaison du runtime, pas l’exécution du constructeur ni le retour du syscall 500. Les rapports montrent qu’On n’a produit **aucune différence observable** sur l’USB, l’identité et les chemins examinés. La cause reste à isoler : le constructeur peut ne pas s’exécuter, ou le syscall peut échouer. Le code retour et l’errno du constructeur ne sont pas exposés dans ces rapports.
+Le PRX `/data/GoldHEN/plugins/gh_auto_jailbreak.prx` a été associé au Title ID `GHPR00001` dans `/data/GoldHEN/plugins.ini`. Le klog du lancement confirme le chargement et l’exécution du hook :
 
-La sonde parcourt /dev et compte 51 entrées, mais ne relève pas leurs noms. Pour les six chemins ciblés, stat et open renvoient ENOENT; access renvoie EACCES. Comme le chemin est déjà absent selon stat, EACCES ne prouve pas qu’un nœud matériel existe et soit simplement protégé.
+```text
+[GoldHEN] <Plugins Loader> Started successfully
+Section is TitleID [GHPR00001]
+[GoldHEN] <Plugins Loader> Loaded Plugin /data/GoldHEN/plugins/gh_auto_jailbreak.prx
+[GoldHEN] <Plugins Loader> Starting plugin...
+[gh_auto_jailbreak] SDK=0xffffffff jailbreak_rc=0
+[GoldHEN] <Plugins Loader> plugin_load exit successful 0x00000000
+[GoldHEN] <Plugins Loader> Loaded 1 plugin(s)
+GH-PROBE goldhen_startup_off: uid=0 euid=0; see /data/gh_probe_startup_off.txt
+```
 
-### Journaux bruts
+Le rapport Off relu après ce lancement indique `uid=0 euid=0 gid=0 egid=0`. Il voit désormais `/mnt`, `/mnt/usb0`, `/user`, `/system_data` et plusieurs nœuds de `/dev`; le témoin `/mnt/usb0/probe_result_normal.txt` est lisible. Le syscall du PRX a donc retourné 0 et a changé l’état observable de la sonde. **Le PRX fonctionne pour ce test sur GHPR00001.**
 
-- [Rapport Startup Off](evidence/2026-12-31-startup-off.log)
-- [Rapport Startup On](evidence/2026-12-31-startup-on.log)
+Le rapport contient encore `/app0` et `/savedata0` comme absents et quelques nœuds `/dev` ciblés restent absents. Cela n’annule pas les résultats positifs : la visibilité des chemins dépend du contexte de montage du processus et chaque nœud doit être interprété individuellement. Les températures restent non testées, car les symboles cherchés ne sont pas résolus. `SDK=0xffffffff` est la valeur rapportée par le plugin sur ce firmware; le retour de jailbreak `0` et les effets mesurés sont les preuves pertinentes ici.
+
+### Journaux
+
+- [Rapport Startup Off sans PRX](evidence/2026-12-31-startup-off.log)
+- [Rapport Startup On sans PRX](evidence/2026-12-31-startup-on.log)
+- [Extrait klog du chargement et du résultat PRX](evidence/2026-12-31-plugin-off-klog.txt)
+- Rapport courant : `/data/gh_probe_startup_off.txt` sur la PS4
 
 ## Ce que ces résultats disent des capacités
 
@@ -46,7 +50,7 @@ La sonde parcourt /dev et compte 51 entrées, mais ne relève pas leurs noms. Po
 
 ## Suite de diagnostic utile
 
-Pour comprendre pourquoi On reste identique à Off, la prochaine sonde doit exposer le résultat et l’errno de l’appel syscall 500 effectué par le constructeur PS4-Kit. Pour le réseau, un lot séparé devra relever les retours de bind sur 80 et 8080, l’adhésion multicast sur 5353 et 1900, ainsi que getifaddrs, sans envoyer de trafic applicatif.
+Pour compléter la qualification, corriger le formatage de `hw.ncpu`, puis ajouter des sondes isolées pour les températures et les sockets multicast. L’accès USB, l’identité UID 0 et l’exécution du syscall 500 sont maintenant confirmés pour ce lancement Off avec le PRX. Le PKG Startup On n’a pas été relancé dans cette session et n’est pas requis pour confirmer ce résultat.
 
 ## Sources de référence
 
