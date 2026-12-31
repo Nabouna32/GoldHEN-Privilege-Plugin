@@ -49,10 +49,7 @@ La compilation utilise le checkout source PS4-Kit, LLVM 23.1.8, le GoldHEN Plugi
 
     export PS4_KIT_SDK="$HOME/dev/toolchains/ps4-kit"
     export PS4_KIT_SOURCE="$HOME/dev/projects/ps4-kit"
-    export PS4_KIT_RUNTIME_OFF="$HOME/dev/build/goldhen-probes/runtime-off"
-    export PS4_KIT_RUNTIME_ON="$HOME/dev/build/goldhen-probes/runtime-on-source"
     export OPENORBIS="$HOME/dev/projects/Kodi-PS4/build/piers-rc2/sdk-candidates/openorbis-release/OpenOrbis/PS4Toolchain"
-    export GOLDHEN_SDK="/mnt/c/dev/tools/GoldHEN_Plugins_SDK"
     export PKGTOOL="$HOME/dev/build/goldhen-probes/tools/pkgtool-fixed/PkgTool.Core"
     export CREATE_FSELF="$HOME/dev/build/host-tools/bin/create-fself"
     export PATH="$HOME/dev/toolchains/llvm-23.1.8/bin:$HOME/dev/build/host-tools/bin:$PATH"
@@ -63,5 +60,6 @@ La compilation utilise le checkout source PS4-Kit, LLVM 23.1.8, le GoldHEN Plugi
 
 - 🟢 Une source commune conserve la comparaison Off/On.
 - 🟢 La sonde couvre USB, répertoires système, appareils, température, sysctl et mmap RX.
-- ⚪ Compilation et validation des PKG avec les mesures élargies.
+- 🟢 Les deux PKG ont été compilés depuis PS4-Kit main 990f0f6 et validés par PkgTool.Core.
+- 🟢 Les PKG ont été transférés dans /data/pkg et téléchargés à nouveau pour comparaison octet pour octet.
 - ⚪ Comparaison matérielle par le propriétaire.
