@@ -87,7 +87,7 @@ build_one() {
         -eboot="$stage/eboot.bin" -paid=0x3800000000000011
     cp "$ROOT_DIR/assets/icon0.png" "$stage/sce_sys/icon0.png"
     OPENORBIS="$OPENORBIS" PKGTOOL="$PKGTOOL" GP4_FILES_MODE=1 \
-        bash "$PS4_KIT_SOURCE/scripts/make-pkg.sh" "$stage" "$title_id" "$title" 01.02 "$label" "$OUTPUT_DIR/packages"
+        bash "$PS4_KIT_SOURCE/scripts/make-pkg.sh" "$stage" "$title_id" "$title" 01.04 "$label" "$OUTPUT_DIR/packages"
     "$PKGTOOL" pkg_validate "$package" >/dev/null
     printf 'Built and validated probe: %s\n' "$package"
 }
@@ -95,5 +95,5 @@ build_one() {
 [[ ! -e "$BUILD_DIR" && ! -e "$OUTPUT_DIR" ]] || die "refusing to overwrite an existing probe build; choose new PROBE_BUILD_DIR and PROBE_OUTPUT_DIR"
 mkdir -p "$BUILD_DIR" "$OUTPUT_DIR/packages"
 prepare_runtime_sdk
-build_one off GHPR00001 "GoldHEN Probe Privileges Off" GHPRPLAIN0000000 /data/gh_probe_privileges_off.txt /savedata0/gh_probe_privileges_off.txt
-build_one on GHPR00002 "GoldHEN Probe Privileges On" GHPRSDK000000000 /data/gh_probe_privileges_on.txt /savedata0/gh_probe_privileges_on.txt
+build_one off GHPR00001 "GoldHEN Probe Privileges Off" GHPRPLAIN0000000 /data/gh_probe_privileges_off_v104.txt /savedata0/gh_probe_privileges_off_v104.txt
+build_one on GHPR00002 "GoldHEN Probe Privileges On" GHPRSDK000000000 /data/gh_probe_privileges_on_v104.txt /savedata0/gh_probe_privileges_on_v104.txt

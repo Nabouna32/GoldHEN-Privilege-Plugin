@@ -12,6 +12,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <sys/select.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/sysctl.h>
@@ -61,6 +62,18 @@ static FILE *open_report(char *actual_path, size_t actual_path_size)
 
 static void report_path(FILE *out, const char *path)
 {
+    struct stat lst;
+    errno = 0;
+    int lstat_rc = lstat(path, &lst);
+    int lstat_errno = errno;
+    fprintf(out, "lstat path=%s rc=%d errno=%d", path, lstat_rc, lstat_errno);
+    if (lstat_rc == 0)
+        fprintf(out, " mode=%04o inode=%llu type=%s",
+
+                (unsigned)(lst.st_mode & 07777), (unsigned long long)lst.st_ino,
+
+                S_ISLNK(lst.st_mode) ? "symlink" : S_ISDIR(lst.st_mode) ? "dir" : S_ISREG(lst.st_mode) ? "file" : "other");
+
     struct stat st;
     errno = 0;
     int rc = stat(path, &st);
@@ -110,8 +123,20 @@ static void report_device(FILE *out, const char *path)
     fprintf(out,
             "device path=%s stat_rc=%d stat_errno=%d access_rc=%d access_errno=%d open_fd=%d open_errno=%d\n",
             path, stat_rc, stat_errno, access_rc, access_errno, fd, open_errno);
-    if (fd >= 0)
+    if (fd >= 0) {
+        struct stat descriptor;
+        errno = 0;
+        int fstat_rc = fstat(fd, &descriptor);
+        int fstat_errno = errno;
+        fprintf(out, "fstat path=%s rc=%d errno=%d", path, fstat_rc, fstat_errno);
+        if (fstat_rc == 0)
+            fprintf(out, " mode=%04o inode=%llu size=%lld",
+                    (unsigned)(descriptor.st_mode & 07777),
+                    (unsigned long long)descriptor.st_ino,
+                    (long long)descriptor.st_size);
+        fputc('\n', out);
         close(fd);
+    }
 }
 
 static void report_usb_file(FILE *out, const char *path)
@@ -125,6 +150,18 @@ static void report_usb_file(FILE *out, const char *path)
         fputc('\n', out);
         return;
     }
+
+    struct stat descriptor;
+    errno = 0;
+    int fstat_rc = fstat(fd, &descriptor);
+    int fstat_errno = errno;
+    fprintf(out, "usb_canary_fstat rc=%d errno=%d", fstat_rc, fstat_errno);
+    if (fstat_rc == 0)
+            fprintf(out, " mode=%04o inode=%llu size=%lld",
+                (unsigned)(descriptor.st_mode & 07777),
+                (unsigned long long)descriptor.st_ino,
+                (long long)descriptor.st_size);
+    fputc('\n', out);
 
     char data[64] = {0};
     errno = 0;
@@ -140,6 +177,110 @@ static void report_usb_file(FILE *out, const char *path)
         }
     }
     fputc('\n', out);
+}
+
+static void report_readonly_file(FILE *out, const char *path)
+{
+    errno = 0;
+    int fd = open(path, O_RDONLY | O_NONBLOCK);
+    int open_errno = errno;
+    if (fd < 0) {
+        fprintf(out, "readonly_file path=%s open_fd=-1 errno=%d (%s)\n",
+                path, open_errno, strerror(open_errno));
+        return;
+    }
+
+    char byte;
+    errno = 0;
+    ssize_t count = read(fd, &byte, sizeof(byte));
+    int read_errno = errno;
+    struct stat st;
+    errno = 0;
+    int fstat_rc = fstat(fd, &st);
+    int fstat_errno = errno;
+    fprintf(out,
+            "readonly_file path=%s open_fd=%d fstat_rc=%d fstat_errno=%d read_count=%ld read_errno=%d (%s)\n",
+            path, fd, fstat_rc, fstat_errno, (long)count, read_errno,
+            strerror(read_errno));
+    close(fd);
+}
+
+static void report_optical_read(FILE *out)
+{
+    const char *path = "/dev/cd0";
+    errno = 0;
+    int fd = open(path, O_RDONLY | O_NONBLOCK);
+    int open_errno = errno;
+    if (fd < 0) {
+        fprintf(out, "optical path=%s open_fd=-1 errno=%d (%s) read_bytes=0\n",
+                path, open_errno, strerror(open_errno));
+        return;
+    }
+
+    unsigned char sector[2048];
+    errno = 0;
+    ssize_t count = pread(fd, sector, sizeof(sector), 0);
+    int read_errno = errno;
+    fprintf(out, "optical path=%s open_fd=%d pread_offset=0 requested=%lu read_bytes=%ld errno=%d (%s) content_logged=no\n",
+            path, fd, (unsigned long)sizeof(sector), (long)count,
+            read_errno, strerror(read_errno));
+    close(fd);
+}
+
+static void report_usb_and_bluetooth_nodes(FILE *out)
+{
+    DIR *dir = opendir("/dev");
+    if (dir == NULL) {
+        fprintf(out, "device_scan path=/dev open=failed errno=%d (%s)\n",
+                errno, strerror(errno));
+        return;
+    }
+
+    unsigned ugen = 0, uhid = 0, bluetooth = 0;
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL) {
+        if (strncmp(entry->d_name, "ugen", 4) == 0) {
+            ++ugen;
+            fprintf(out, "device_node class=ugen name=/dev/%s\n", entry->d_name);
+        } else if (strncmp(entry->d_name, "uhid", 4) == 0) {
+            ++uhid;
+            fprintf(out, "device_node class=uhid name=/dev/%s\n", entry->d_name);
+        } else if (strcmp(entry->d_name, "bt") == 0 ||
+                   strcmp(entry->d_name, "wlanbt") == 0) {
+            ++bluetooth;
+            fprintf(out, "device_node class=bluetooth name=/dev/%s\n", entry->d_name);
+        }
+    }
+    closedir(dir);
+    fprintf(out, "device_scan ugen_count=%u uhid_count=%u bluetooth_count=%u\n",
+            ugen, uhid, bluetooth);
+}
+
+static void report_bluetooth_module(FILE *out)
+{
+    const char *module = "libSceBluetoothHid.sprx";
+    void *handle = dlopen(module, RTLD_LAZY);
+    const char *error = dlerror();
+    if (handle == NULL) {
+        fprintf(out, "bluetooth_module name=%s load=failed error=%s\n",
+                module, error ? error : "unknown");
+        return;
+    }
+
+    const char *symbols[] = {
+        "sceBluetoothHidGetDeviceInfo",
+        "sceBluetoothHidGetDeviceName",
+        "sceBluetoothHidGetInputReport"
+    };
+    for (size_t i = 0; i < sizeof(symbols) / sizeof(symbols[0]); ++i) {
+        dlerror();
+        void *symbol = dlsym(handle, symbols[i]);
+        const char *symbol_error = dlerror();
+        fprintf(out, "bluetooth_symbol name=%s resolved=%s error=%s\n",
+                symbols[i], symbol ? "yes" : "no",
+                symbol_error ? symbol_error : "none");
+    }
+    dlclose(handle);
 }
 
 static void report_temperature(FILE *out, const char *name, const char *symbol_name,
@@ -308,6 +449,65 @@ static void report_multicast_join(FILE *out, const char *group, uint16_t port)
     close(fd);
 }
 
+static void report_multicast_reuseport(FILE *out, const char *group, uint16_t port)
+{
+    errno = 0;
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    int socket_errno = errno;
+    if (fd < 0) {
+        fprintf(out, "multicast_reuseport group=%s port=%u socket_fd=-1 errno=%d (%s)\n",
+                group, (unsigned)port, socket_errno, strerror(socket_errno));
+        return;
+    }
+
+    int enabled = 1;
+    errno = 0;
+    int reuseaddr_rc = setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &enabled, sizeof(enabled));
+    int reuseaddr_errno = errno;
+    errno = 0;
+    int reuseport_rc = setsockopt(fd, SOL_SOCKET, SO_REUSEPORT, &enabled, sizeof(enabled));
+    int reuseport_errno = errno;
+
+    struct sockaddr_in address;
+    memset(&address, 0, sizeof(address));
+    address.sin_len = sizeof(address);
+    address.sin_family = AF_INET;
+    address.sin_port = htons(port);
+    address.sin_addr.s_addr = htonl(INADDR_ANY);
+    errno = 0;
+    int bind_rc = bind(fd, (struct sockaddr *)&address, sizeof(address));
+    int bind_errno = errno;
+
+    int join_rc = -2;
+    int join_errno = 0;
+    int receive_ready = 0;
+    if (bind_rc == 0) {
+        struct ip_mreq membership;
+        memset(&membership, 0, sizeof(membership));
+        membership.imr_multiaddr.s_addr = inet_addr(group);
+        membership.imr_interface.s_addr = htonl(INADDR_ANY);
+        errno = 0;
+        join_rc = setsockopt(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP,
+                             &membership, sizeof(membership));
+        join_errno = errno;
+        if (join_rc == 0) {
+            fd_set read_set;
+            FD_ZERO(&read_set);
+            FD_SET(fd, &read_set);
+            struct timeval timeout = {0, 250000};
+            int select_rc = select(fd + 1, &read_set, NULL, NULL, &timeout);
+            receive_ready = select_rc > 0 && FD_ISSET(fd, &read_set);
+        }
+    }
+
+    fprintf(out,
+            "multicast_reuseport group=%s port=%u reuseaddr_rc=%d reuseaddr_errno=%d reuseport_rc=%d reuseport_errno=%d bind_rc=%d bind_errno=%d join_rc=%d join_errno=%d receive_ready=%s sent=no\n",
+            group, (unsigned)port, reuseaddr_rc, reuseaddr_errno,
+            reuseport_rc, reuseport_errno, bind_rc, bind_errno, join_rc,
+            join_errno, receive_ready ? "yes" : "no");
+    close(fd);
+}
+
 static void report_raw_icmp_socket(FILE *out)
 {
     errno = 0;
@@ -399,10 +599,14 @@ int main(void)
 
     const char *devices[] = {
         "/dev/sbi", "/dev/icc_fan", "/dev/icc", "/dev/cd0",
-        "/dev/da0", "/dev/ada0"
+        "/dev/da0", "/dev/ada0", "/dev/bt", "/dev/wlanbt"
     };
     for (size_t i = 0; i < sizeof(devices) / sizeof(devices[0]); ++i)
         report_device(out, devices[i]);
+    report_usb_and_bluetooth_nodes(out);
+    report_readonly_file(out, "/system_data/priv/mms/app.db");
+    report_optical_read(out);
+    report_bluetooth_module(out);
 
     report_sysctl(out, "kern.ostype");
     report_sysctl(out, "kern.osrelease");
@@ -410,6 +614,7 @@ int main(void)
     report_interfaces(out);
     report_low_port_bind(out, 80);
     report_multicast_join(out, "224.0.0.251", 5353);
+    report_multicast_reuseport(out, "224.0.0.251", 5353);
     report_multicast_join(out, "239.255.255.250", 1900);
     report_raw_icmp_socket(out);
 

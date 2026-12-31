@@ -6,8 +6,8 @@ Ce dépôt compare deux builds identiques côté runtime PS4-Kit. Le PRX GoldHEN
 
 | PKG sur la PS4 | Title ID | Configuration du PRX | Rapport |
 |---|---|---|---|
-| `GHPR00001-privileges-off-01.02.pkg` | `GHPR00001` | Aucune entrée : sonde sans PRX | `/data/gh_probe_privileges_off.txt`, sinon `/savedata0/gh_probe_privileges_off.txt` |
-| `GHPR00002-privileges-on-01.02.pkg` | `GHPR00002` | PRX chargé par section Title ID | `/data/gh_probe_privileges_on.txt`, sinon `/savedata0/gh_probe_privileges_on.txt` |
+| `GHPR00001-privileges-off-01.04.pkg` | `GHPR00001` | Aucune entrée : sonde sans PRX | `/data/gh_probe_privileges_off_v104.txt`, sinon `/savedata0/gh_probe_privileges_off_v104.txt` |
+| `GHPR00002-privileges-on-01.04.pkg` | `GHPR00002` | PRX chargé par section Title ID | `/data/gh_probe_privileges_on_v104.txt`, sinon `/savedata0/gh_probe_privileges_on_v104.txt` |
 
 Les deux sondes utilisent le même export runtime PS4-Kit, sans initialisation GoldHEN intégrée au binaire. Cela isole le chargement du PRX. Les rapports complets sont aussi écrits sur stdout pour pouvoir les récupérer dans klog même quand la sonde ne peut pas écrire dans `/data`.
 
@@ -19,15 +19,15 @@ Cette configuration donne les privilèges à Kodi et VLC au démarrage via GoldH
 
 ## Mesures de la sonde
 
-La sonde consigne l’identité UID/GID, les chemins système et USB, la lecture d’un petit fichier témoin USB, l’ouverture en lecture seule de quelques périphériques, les sysctl, les interfaces réseau, un bind TCP sur le port 80, les adhésions multicast mDNS/SSDP et la création d’un socket raw ICMP sans envoyer de paquet.
+La sonde consigne UID/GID, `stat/lstat`, `fstat` sur des descripteurs ouverts, l’accès à une base système en lecture d’un octet, l’ouverture/lecture d’un bloc de 2048 octets du lecteur optique sans journaliser son contenu, les nœuds `/dev/bt`, `/dev/wlanbt`, `ugen*` et `uhid*`, et la résolution de quelques symboles Bluetooth sans les appeler. Elle teste aussi TCP/80, mDNS/SSDP avec et sans `SO_REUSEPORT`, et attend 250 ms de réception si le socket mDNS peut être lié. Aucun paquet n’est envoyé.
 
-Pour la température, elle essaie les symboles libkernel puis les IOCTL documentés de `/dev/sbi` : CPU `0x4004A501` et SoC `0xC008A502` (IDs 0 à 15, borne de sécurité). Les appels de ventilateur/ICC, les lectures de disque et les écritures système ne sont pas exécutés. Une transition mémoire RW vers RX est mesurée, mais aucun code généré n’est exécuté.
+Pour la température, elle essaie les symboles libkernel puis les IOCTL documentés de `/dev/sbi` : CPU `0x4004A501` et SoC `0xC008A502` (IDs 0 à 15, borne de sécurité). Elle n’envoie aucune commande de ventilateur/ICC, n’écrit aucun fichier système, ne lit aucun contenu de disque dans les logs, et n’exécute pas de code généré.
 
 ## État
 
-- 🟢 Sources recompilées avec le runtime PS4-Kit actuel; les deux PKG 01.02 passent `pkg_validate`.
-- 🟢 Les deux PKG ont été transférés dans `/data/pkg`; tailles et SHA-256 relus après transfert.
-- 🟢 `plugins.ini` ciblé installé et relu octet par octet; sauvegarde sur la PS4 : `/data/GoldHEN/plugins.ini.backup-privilege-probes-20261231-01`.
-- 🟢 Résultats 01.02 récupérés : GHPR00001 reste UID 1 et échoue sur USB, `/dev/sbi` et bind TCP/80; GHPR00002 passe UID 0, lit le témoin USB et le capteur `/dev/sbi` (CPU 63 °C; SoC 55–63 °C).
-- 🟠 mDNS bind `EADDRINUSE` côté PRX (port occupé); `getifaddrs()` renvoie `ENOTSUP` dans les deux modes. Les sockets raw ICMP et la transition RW→RX réussissent déjà sans PRX; ils ne distinguent pas les modes ici.
-- ⚪ La visibilité d’un nœud ou un UID 0 ne prouve pas à lui seul que toutes les opérations associées sont permises. Les rapports complets sont dans [docs/evidence](docs/evidence/2027-01-01-privileges-off.log) et [le rapport avec PRX](docs/evidence/2027-01-01-privileges-on.log).
+- 🟢 Les sondes 01.04 sont compilées avec l’export runtime PS4-Kit actuel et passent `pkg_validate`.
+- 🟢 Les PKG 01.04 ont été transférés dans `/data/pkg`, puis relus et vérifiés par SHA-256.
+- 🟢 `plugins.ini` cible GHPR00002/Kodi/VLC; GHPR00001 reste le témoin sans PRX.
+- 🟢 Les rapports 01.02 confirment UID 1 sans PRX et UID 0 avec PRX, avec accès USB et lecture de température seulement en mode PRX pour les appels testés.
+- ⚪ Les tests élargis 01.04 (`lstat/fstat`, lecture optique, nœuds Bluetooth/USB et `SO_REUSEPORT`) attendent leur lancement sur la PS4.
+- ⚪ Les sockets raw ICMP et la transition RW→RX réussissent déjà dans les deux modes; ils ne distinguent pas l’élévation dans ce test.
