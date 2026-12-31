@@ -1,21 +1,67 @@
-# GoldHEN auto-jailbreak research prototype (PS4 11.00)
+# Sondes GoldHEN et PS4-Kit pour PS4 11.00
 
-This repository contains an experimental, opt-in prototype and two diagnostic probes. It is **not yet a verified universal privilege grant**.
+Ce dépôt compare les runtimes PS4-Kit GoldHEN startup Off et On avec la même sonde de chemins et de fonctions système.
 
-## Goal
-Test whether a GoldHEN PRX loaded for a title can change the security context of the process that actually loads it, and compare that result against two homebrew probes:
-- `probe_plain`: does not call GoldHEN syscall 500.
-- `probe_sdk`: explicitly calls the documented GoldHEN jailbreak command.
+## 🧪 Comparaison
 
-## Important scope limitation
-GoldHEN's public plugin loader documents loading PRX plugins for titles, including a `[default]` section. The SDK's command 2 is a jailbreak request made by the calling process; it does not, by itself, elevate every unrelated process on the console. This prototype must be tested per app type/title. Do not assume system apps, background services, or every homebrew process are covered.
+| PKG | Runtime PS4-Kit | Rapport |
+| --- | --- | --- |
+| GHPR00001 | --goldhen-startup off | /data/gh_probe_startup_off.txt |
+| GHPR00002 | --goldhen-startup on | /data/gh_probe_startup_on.txt |
 
-## Safety / test protocol
-1. Build on a machine with OpenOrbis PS4 Toolchain and GoldHEN Plugin SDK installed.
-2. Start with a disposable homebrew test app and a harmless test file in an app-owned location.
-3. Compare the same checks with the plugin disabled and enabled.
-4. Record syscall return codes, `open()` results and `errno`; never treat a successful read of a normal app-accessible file as proof of sandbox escape.
-5. Keep the existing PS4-Kit GoldHEN startup integration intact; this repo is a separate experiment.
+Avec On, le constructeur du runtime PS4-Kit appelle le syscall 500, commande 2, avant main(). Avec Off, le constructeur est retiré du runtime lié à la sonde. La sonde elle-même ne déclenche pas la commande 2.
 
-## Status
-Source scaffolding only until built with the exact installed SDK/toolchain and exercised on firmware 11.00. No prebuilt PRX or PKG is claimed here.
+## 🔎 Mesures en lecture seule
+
+Chaque rapport relève :
+
+- UID, EUID, GID et EGID ;
+- existence, métadonnées et lecture des répertoires /app0, /savedata0, /data, /mnt, /mnt/usb0 à /mnt/usb7, /mnt/sandbox/pfsmnt, /user, /user/app, /system_data et /system_data/priv/mms/app.db ;
+- ouverture en lecture seule et non bloquante des nœuds /dev/sbi, /dev/icc_fan, /dev/icc, /dev/cd0, /dev/da0 et /dev/ada0, sans lecture de secteurs ni ioctl ;
+- lecture du témoin USB existant /mnt/usb0/probe_result_normal.txt ;
+- une lecture CPU et une lecture SoC via sceKernelGetCpuTemperature et sceKernelGetSocSensorTemperature, résolues à l’exécution ;
+- lecture de kern.osrelease et hw.ncpu ;
+- tentative d’allocation mémoire RW puis de protection RX ; le code n’est jamais exécuté.
+
+L’accès à /mnt/usbN reste le témoin principal de sortie de sandbox. Les relevés /dev, /user, /system_data, température, sysctl et mmap permettent de localiser plus finement les différences entre Off et On.
+
+La sonde ne modifie aucun fichier USB, aucune partition, le ventilateur, l’ICC ou un autre processus. Elle ne lance pas de montage, d’ioctl matériel, d’écriture brute ou de ptrace. Les capteurs sont interrogés une fois, sans boucle.
+
+## 🎮 Procédure console
+
+1. Laisser la clé USB connectée et confirmer que /mnt/usb0/probe_result_normal.txt existe.
+2. Sans PRX de test actif, lancer GoldHEN Startup Off (GHPR00001), puis récupérer /data/gh_probe_startup_off.txt.
+3. Dans les mêmes conditions, lancer GoldHEN Startup On (GHPR00002), puis récupérer /data/gh_probe_startup_on.txt.
+4. Comparer les retours et errno des chemins, des nœuds /dev, des capteurs et de mmap RX. Le résultat attendu pour l’accès USB est : Off bloqué, On capable de voir le montage et lire le témoin.
+5. Si les deux rapports concordent, conserver les rapports complets : ils montrent si le blocage reste sur les chemins, les appareils, les capteurs ou mmap.
+
+Le test du PRX reste séparé. Ne pas l’activer pendant cette comparaison de base.
+
+## 🌡️ Température
+
+Les homebrews PS4 exposent la lecture de la température APU via une fonction système. Les deux appels ajoutés sont ponctuels. Un signalement GoldHEN concerne des crashes pendant la surveillance répétée des capteurs syscon; la sonde ne fait aucun polling ni réglage de ventilateur. Les mesures de chemins et d’appareils sont vidées dans le rapport avant les appels de capteur.
+
+Références : [PS4 Temperature](https://www.gamebrew.org/index.php?title=PS4_Temperature), [GoldHEN issue 318](https://github.com/GoldHEN/GoldHEN/issues/318).
+
+## 🔧 Compilation WSL
+
+La compilation utilise le checkout source PS4-Kit, LLVM 23.1.8, le GoldHEN Plugin SDK, create-fself, le packager standard du Kit et PkgTool.Core. Le runtime On doit venir des sources actuelles, pas d’un ancien kit-core.o.
+
+    export PS4_KIT_SDK="$HOME/dev/toolchains/ps4-kit"
+    export PS4_KIT_SOURCE="$HOME/dev/projects/ps4-kit"
+    export PS4_KIT_RUNTIME_OFF="$HOME/dev/build/goldhen-probes/runtime-off"
+    export PS4_KIT_RUNTIME_ON="$HOME/dev/build/goldhen-probes/runtime-on-source"
+    export OPENORBIS="$HOME/dev/projects/Kodi-PS4/build/piers-rc2/sdk-candidates/openorbis-release/OpenOrbis/PS4Toolchain"
+    export GOLDHEN_SDK="/mnt/c/dev/tools/GoldHEN_Plugins_SDK"
+    export PKGTOOL="$HOME/dev/build/goldhen-probes/tools/pkgtool-fixed/PkgTool.Core"
+    export CREATE_FSELF="$HOME/dev/build/host-tools/bin/create-fself"
+    export PATH="$HOME/dev/toolchains/llvm-23.1.8/bin:$HOME/dev/build/host-tools/bin:$PATH"
+
+    make probes
+
+## ✅ État
+
+- 🟢 Une source commune conserve la comparaison Off/On.
+- 🟢 La sonde couvre USB, répertoires système, appareils, température, sysctl et mmap RX.
+- ⚪ Compilation et validation des PKG avec les mesures élargies.
+- ⚪ Comparaison matérielle par le propriétaire.
