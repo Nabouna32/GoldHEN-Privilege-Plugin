@@ -25,9 +25,9 @@ La comparaison de packaging a aussi identifié l’artefact requis : envoyer le 
 
 ### Chargement automatique pour les autres titres
 
-À la demande de l’utilisateur, `plugins.ini` a été remplacé par une entrée `[default]` pour le PRX. L’entrée préexistante de `yt_adblock.prx` pour `CUSA01015` est conservée. La configuration a été relue par FTP et comparée octet par octet. Une copie antérieure est conservée sur la PS4 sous `/data/GoldHEN/plugins.ini.backup-20261231-default-all`.
+À la demande de l’utilisateur, plugins.ini a été remplacé par une entrée [default] pour le PRX. L’entrée préexistante de yt_adblock.prx pour CUSA01015 est conservée. La configuration a été relue par FTP et comparée octet par octet. Une copie antérieure est conservée sur la PS4 sous /data/GoldHEN/plugins.ini.backup-20261231-default-all.
 
-GoldHEN tentera donc de charger le PRX au prochain lancement de chaque titre pris en charge. Le succès est **confirmé pour GHPR00001 seulement**; il faut encore vérifier le klog après lancement d’un autre jeu ou d’une autre appli. Le réglage [default] du chargeur vise tous les titres; GoldHEN documente aussi les sections individuelles par Title ID.
+Le test de la sonde GHPR00001 confirme le chargement du PRX et l’élévation du processus. L’utilisateur confirme également que d’autres applications démarrent avec les privilèges lorsque [default] est actif. Les Title IDs et klogs de ces applications ne sont pas joints individuellement ici; ce résultat est donc consigné comme validation utilisateur, sans prétendre qu’il couvre toutes les applications ou tous les sous-systèmes Orbis.
 
 ## Inventaire demandé : capacités et niveau de preuve
 
@@ -99,7 +99,8 @@ Ces éléments ont aussi été ajoutés à l’inventaire. Les détails d’Auth
 | Décodage et affichage | libSceVideodec2, GNM/GNMX, Piglet, Vulkan | Hors de cette sonde. Aucun verdict sandbox/PRX sur ces bibliothèques. La lecture AVC matérielle déjà observée dans Kodi doit rester dans la grille de tests multimédia, séparée des privilèges. |
 
 Le document ne reprend donc pas les valeurs présentées comme certaines dans le texte joint (AuthId précis, caps à `0xffff...`, quotas mémoire, nœuds GPU, ports, limites audio, etc.) sans résultat source/console correspondant. Elles sont répertoriées ici avec leur statut réel pour éviter de les confondre avec l’accès USB et UID 0 déjà observés.
-\n## Source et suivi
+
+## Source et suivi
 
 - [Plugin Loader GoldHEN : configuration `[default]` et sections Title ID](https://github.com/GoldHEN/GoldHEN_Plugins_Repository)
 - [OpenOrbis create-fself : sorties eboot et PRX](https://github.com/OpenOrbis/create-fself)
