@@ -68,7 +68,36 @@ Légende : **✅ observé** sur la PS4 dans le contexte indiqué; **⚪ non test
 - **Kodi/VLC :** USB, température, lecteur optique, codecs, réseau, addons, stockage et affichage sont des axes séparés. Le succès du syscall ne suffit pas à les qualifier.
 - **Méthode d’élévation :** ce test utilise le syscall 500 / commande 2 via le PRX GoldHEN. Il n’utilise pas libjbc.
 
-## Source et suivi
+### Autres capacités listées dans le texte joint
+
+Ces éléments ont aussi été ajoutés à l’inventaire. Les détails d’AuthId/Caps, appels internes et nœuds matériels ci-dessous ne sont pas produits par nos mesures de la sonde; ils restent des pistes à vérifier, pas une description confirmée de tous les processus Orbis.
+
+| Domaine | Capacité avancée mentionnée | État de preuve / correction |
+|---|---|---|
+| Credentials noyau | UID, ucred, sceAuthId, sceCaps | UID/EUID/GID/EGID=0 est observé avec le PRX. Les champs AuthId et sceCaps ne sont pas lus. UID 0 seul ne permet pas de déduire leur valeur, ni de prouver que toutes les vérifications noyau sont levées. |
+| Appels système Sony | numéros >500, nmount, mdbg_call, chemins randomisés | Le test confirme seulement l’appel GoldHEN syscall 500/commande 2 et les effets lus par cette sonde. Aucun appel nmount, mdbg, syscall arbitraire ou accès à une table complète n’a été testé. « >500 donc débloqué » n’est pas établi. |
+| PFS et systèmes de fichiers | nmount, images UFS/exFAT/ISO, archives PFS | Aucun montage n’a été fait. La visibilité du répertoire pfsmnt n’établit pas le déchiffrement ou le montage d’une image. |
+| Mémoire physique | DirectMemory, mémoire contiguë, plages réservées, mode Neo | Non testé. Les tailles annoncées de quota et l’accès à la mémoire réservée ne sont pas validés pour le modèle, le firmware et le container de cette console. L’élévation ne permet pas de conclure à l’accès physique global. |
+| GPU et registres | /dev/gc, /dev/dce, /dev/uvd, MMIO, Mesa/Vulkan, kexec | Non testés. Aucun de ces nœuds n’a été sondé. Ouvrir quelques autres nœuds /dev ne prouve pas l’accès MMIO, ni qu’un accès direct suffirait à porter Mesa/Vulkan ou Linux. |
+| W^X / JIT | mmap RWX, mprotect RX, exécution de code généré | Le test existant fait mmap RW puis mprotect RX; il ne demande pas RWX simultanément et n’exécute pas de code. Il ne prouve donc ni la disponibilité complète du JIT, ni le blocage de toutes les formes de mémoire exécutable. |
+| Audio bas niveau | /dev/dsp*, AudioOut, fréquence 48 kHz, passthrough DTS-HD/TrueHD | Aucun test de sortie audio, fréquence, bitstream ou nœud audio. Les canaux de jeu et le comportement de Kodi/VLC sont hors du périmètre de la sonde. |
+| Sécurité / SAMU | /dev/sbl_srv, clés, signatures, déchiffrement PFS | Non testé. Aucune commande SAMU, clé ou archive chiffrée n’a été lue ou modifiée. |
+| NVS / flash | /dev/nvs, /dev/sflash0, flags boot, UART, région console | Non testé. La sonde n’ouvre pas ces chemins. Aucune écriture de flash/NVS n’est faite; ces affirmations ne doivent pas être présentées comme capacité acquise. |
+| Saves et trophées | libSceSaveData, sdimg/PFS, données de tous profils | Non testé. Aucun fichier de sauvegarde ou trophée n’a été consulté. Le résultat ne permet pas de conclure à l’accès à tous les comptes ou jeux. |
+| Bluetooth | /dev/bt, libSceBt, appairage et périphériques tiers | Non testé. La sonde n’ouvre pas de périphérique Bluetooth. Le comportement de DS4 et l’accès brut à d’autres contrôleurs restent à mesurer. |
+| Interface réseau bas niveau | pf, ioctl sockets, promiscuité, capture, IPv6 | Non testé. Aucun socket brut, ioctl réseau, capture ou réglage IPv6 n’a été effectué. |
+| Interfaces virtuelles | tun/tap, VPN WireGuard/OpenVPN | Non testé. L’accès à l’USB et l’UID 0 ne prouvent pas la création d’interfaces ou le fonctionnement d’un VPN. |
+| Notifications | sceKernelSendNotificationRequest, icône personnalisée | Non testé par cette sonde. La disponibilité, les paramètres d’icône et les règles selon contexte de processus restent à vérifier séparément. |
+| ShellUI / injection | ptrace, injection PRX dans SceShellUI, menus système | Non testé. Le PRX chargé par le Plugin Loader dans une application n’est pas une preuve d’injection dans ShellUI. Aucun accès mémoire d’un autre processus. |
+| IPC et services système | commandes à SceShellCore/SceSysCore, arrêt d’app, relance ShellUI | Non testé. Aucun IPC privilégié, fermeture forcée d’app ou redémarrage du shell n’a été tenté. |
+| Installation PKG | libSceAppInstUtil, installation silencieuse en arrière-plan | Non testé. L’accès à des chemins de fichiers ne prouve pas que l’API système d’installation est appelable depuis l’app. |
+| Priorités / affinité | ordonnanceur, cœurs supplémentaires | Non testé. Aucun réglage de priorité ou masque CPU n’a été fait; le nombre de cœurs accessibles ne se déduit pas de UID 0. |
+| Bases de données système | app.db, notification.db, ajout d’icônes/raccourcis | app.db est visible par stat avec le PRX, mais la sonde ne lit ni ne modifie son contenu. notification.db et toute modification de ShellUI restent non testées. |
+| Notifications et veille | maintien écran allumé, extinction, veille | Non testé. Aucun appel de gestion d’alimentation n’a été effectué. |
+| Décodage et affichage | libSceVideodec2, GNM/GNMX, Piglet, Vulkan | Hors de cette sonde. Aucun verdict sandbox/PRX sur ces bibliothèques. La lecture AVC matérielle déjà observée dans Kodi doit rester dans la grille de tests multimédia, séparée des privilèges. |
+
+Le document ne reprend donc pas les valeurs présentées comme certaines dans le texte joint (AuthId précis, caps à `0xffff...`, quotas mémoire, nœuds GPU, ports, limites audio, etc.) sans résultat source/console correspondant. Elles sont répertoriées ici avec leur statut réel pour éviter de les confondre avec l’accès USB et UID 0 déjà observés.
+\n## Source et suivi
 
 - [Plugin Loader GoldHEN : configuration `[default]` et sections Title ID](https://github.com/GoldHEN/GoldHEN_Plugins_Repository)
 - [OpenOrbis create-fself : sorties eboot et PRX](https://github.com/OpenOrbis/create-fself)
