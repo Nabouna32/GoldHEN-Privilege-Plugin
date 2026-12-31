@@ -20,7 +20,7 @@ attr_public s32 plugin_load(s32 argc, const char *argv[])
     (void)argv;
     memset(&g_backup, 0, sizeof(g_backup));
     g_jailbreak_rc = sys_sdk_jailbreak(&g_backup);
-    final_printf("[%s] sys_sdk_version=0x%08x jailbreak_rc=%d\n",
+    final_printf("[%s] SDK=0x%08x jailbreak_rc=%d\n",
                  PLUGIN_NAME, sys_sdk_version(), g_jailbreak_rc);
     return 0;
 }
@@ -29,9 +29,6 @@ attr_public s32 plugin_unload(s32 argc, const char *argv[])
 {
     (void)argc;
     (void)argv;
-    /* Do not silently restore the original context on plugin unload: the
-       experiment is specifically testing the lifetime of the target process.
-       Restoration can be added as an explicit, separately tested option. */
     final_printf("[%s] unload; jailbreak_rc=%d\n", PLUGIN_NAME, g_jailbreak_rc);
     return 0;
 }
