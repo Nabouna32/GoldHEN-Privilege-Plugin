@@ -105,24 +105,41 @@ static void report_usb_file(FILE *out, const char *path)
 static void report_temperature(FILE *out, const char *name, const char *symbol_name,
                                int sensor_id)
 {
-    dlerror();
+    static const char *modules[] = {
+        "libkernel.sprx", "libkernel_web.sprx", "libkernel_sys.sprx"
+    };
     void *symbol = dlsym(RTLD_DEFAULT, symbol_name);
-    const char *lookup_error = dlerror();
+    void *module_handle = NULL;
+    const char *resolved_from = symbol ? "RTLD_DEFAULT" : NULL;
+
+    for (size_t i = 0; symbol == NULL && i < sizeof(modules) / sizeof(modules[0]); ++i) {
+        void *handle = dlopen(modules[i], RTLD_LAZY);
+        if (handle == NULL)
+            continue;
+        symbol = dlsym(handle, symbol_name);
+        if (symbol != NULL) {
+            module_handle = handle;
+            resolved_from = modules[i];
+        } else {
+            dlclose(handle);
+        }
+    }
+
     if (symbol == NULL) {
-        fprintf(out, "%s symbol=missing lookup_error=%s\n", name,
-                lookup_error ? lookup_error : "none");
+        fprintf(out, "%s symbol=missing\n", name);
         return;
     }
 
-    temperature_fn read_temperature = (temperature_fn)symbol;
     int value = -1;
     errno = 0;
     int rc = sensor_id < 0
-        ? read_temperature(&value)
+        ? ((temperature_fn)symbol)(&value)
         : ((int (*)(int, int *))symbol)(sensor_id, &value);
     int saved_errno = errno;
-    fprintf(out, "%s symbol=found rc=%d errno=%d (%s) celsius=%d\n",
-            name, rc, saved_errno, strerror(saved_errno), value);
+    fprintf(out, "%s symbol=found module=%s rc=%d errno=%d (%s) celsius=%d\n",
+            name, resolved_from, rc, saved_errno, strerror(saved_errno), value);
+    if (module_handle != NULL)
+        dlclose(module_handle);
 }
 
 static void report_sysctl(FILE *out, const char *name)
