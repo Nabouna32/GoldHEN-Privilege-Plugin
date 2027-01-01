@@ -3,8 +3,8 @@ set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-${RANDOM}"
-BUILD_DIR="${PROBE_BUILD_DIR:-$ROOT_DIR/build/goldhen-probes-v2/$RUN_ID}"
-OUTPUT_DIR="${PROBE_OUTPUT_DIR:-$ROOT_DIR/bin/goldhen-probes-v2/$RUN_ID}"
+BUILD_DIR="${PROBE_BUILD_DIR:-$ROOT_DIR/build/goldhen-probes-v108/$RUN_ID}"
+OUTPUT_DIR="${PROBE_OUTPUT_DIR:-$ROOT_DIR/bin/goldhen-probes-v108/$RUN_ID}"
 PS4_KIT_SDK="${PS4_KIT_SDK:-${SDK:-${OO_PS4_TOOLCHAIN:-}}}"
 PS4_KIT_SOURCE="${PS4_KIT_SOURCE:-}"
 OPENORBIS="${OPENORBIS:-}"
@@ -65,14 +65,6 @@ prepare_runtime_sdk() {
     rm "$sdk_variant/lib/kit-core.o"
     cp "$runtime_dir/lib/kit-core.o" "$sdk_variant/lib/kit-core.o"
 }
-build_module_witness() {
-    local module_dir="$BUILD_DIR/module-witness"
-    export SDK="$PS4_KIT_SDK" LLVM="$(dirname "$CLANG")" OPENORBIS
-    bash "$PS4_KIT_SOURCE/samples/module-check/build.sh" \
-        "$module_dir" "$ROOT_DIR/probes/module_witness.c" libGHProbeWitness gh_probe_witness_marker
-    cp "$module_dir/libGHProbeWitness.prx" "$module_dir/gh_probe_witness.prx"
-}
-
 build_one() {
     local mode="$1"
     local title_id="$2"
@@ -94,21 +86,19 @@ build_one() {
     local elf="$BUILD_DIR/$mode/probe.elf"
     local package="$OUTPUT_DIR/packages/IV0000-${title_id}_00-${label}.pkg"
 
-    mkdir -p "$BUILD_DIR/$mode" "$stage/sce_sys" "$stage/sce_module" "$OUTPUT_DIR/packages"
-    cp "$BUILD_DIR/module-witness/gh_probe_witness.prx" "$stage/sce_module/gh_probe_witness.prx"
+    mkdir -p "$BUILD_DIR/$mode" "$stage/sce_sys" "$OUTPUT_DIR/packages"
     "$variant/bin/ps4-kit-cc" \
         "-DPROBE_NAME=\"goldhen_privilege_$mode\"" \
         "-DPROBE_BUILD_ID=\"$build_id\"" \
         "-DPROBE_TREE_STATE=\"$build_state\"" \
-        "-DPROBE_MODULE_PATH=\"/app0/sce_module/gh_probe_witness.prx\"" \
         "-DPROBE_REPORT_PATH=\"$report\"" \
         "-DPROBE_FALLBACK_REPORT_PATH=\"$fallback_report\"" \
-        "$ROOT_DIR/probes/probe_privileged_diff.c" -o "$elf"
+        "$ROOT_DIR/probes/probe_privilege_surface.c" -o "$elf"
     "$CREATE_FSELF" -in="$elf" -out="$BUILD_DIR/$mode/probe.oelf" \
         -eboot="$stage/eboot.bin" -paid=0x3800000000000011
     cp "$ROOT_DIR/assets/icon0.png" "$stage/sce_sys/icon0.png"
     OPENORBIS="$OPENORBIS" PKGTOOL="$PKGTOOL" GP4_FILES_MODE=1 \
-        bash "$PS4_KIT_SOURCE/scripts/make-pkg.sh" "$stage" "$title_id" "$title" 01.07 "$label" "$OUTPUT_DIR/packages"
+        bash "$PS4_KIT_SOURCE/scripts/make-pkg.sh" "$stage" "$title_id" "$title" 01.08 "$label" "$OUTPUT_DIR/packages"
     "$PKGTOOL" pkg_validate "$package" >/dev/null
     printf 'Built and validated probe: %s\n' "$package"
 }
@@ -116,6 +106,5 @@ build_one() {
 [[ ! -e "$BUILD_DIR" && ! -e "$OUTPUT_DIR" ]] || die "refusing to overwrite an existing probe build; choose new PROBE_BUILD_DIR and PROBE_OUTPUT_DIR"
 mkdir -p "$BUILD_DIR" "$OUTPUT_DIR/packages"
 prepare_runtime_sdk
-build_module_witness
-build_one off GHPR00001 "GoldHEN Probe Privileges Off" GHPRPLAIN0000000 /data/gh_probe_privileges_off_v107 /savedata0/gh_probe_privileges_off_v107
-build_one on GHPR00002 "GoldHEN Probe Privileges On" GHPRSDK000000000 /data/gh_probe_privileges_on_v107 /savedata0/gh_probe_privileges_on_v107
+build_one off GHPR00001 "GoldHEN Probe Privileges Off" GHPRPLAIN0800000 /data/gh_probe_surface_off_v108 /savedata0/gh_probe_surface_off_v108
+build_one on GHPR00002 "GoldHEN Probe Privileges On" GHPRSDK080000000 /data/gh_probe_surface_on_v108 /savedata0/gh_probe_surface_on_v108

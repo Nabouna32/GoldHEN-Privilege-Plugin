@@ -37,6 +37,29 @@ make plugin
 
 Le fichier à utiliser avec le Plugin Loader est le **PRX final**. L’ELF et l’OELF sont des intermédiaires, pas le plugin à installer.
 
+## 🧪 Construire les sondes comparatives
+
+Les sondes OFF/ON sont des PKG séparés. Le build v1.08 vérifie seulement les opérations listées dans le [catalogue](privilege-access-evidence.md); il ne reproduit pas les tests v1.04–v1.06 ni les essais v1.07 encore en attente.
+
+### 🧩 Prérequis
+
+Réutiliser un export PS4-Kit et son dépôt source, l’archive OpenOrbis extraite, PkgTool, Clang/LLD et create-fself. Le chemin OpenOrbis doit désigner sa racine complète, avec samples/ et bin/linux/create-gp4.
+
+### 🧾 Commandes
+
+~~~bash
+export PS4_KIT_SDK="/path/to/ps4-kit-export"
+export PS4_KIT_SOURCE="/path/to/ps4-kit"
+export OPENORBIS="/path/to/OpenOrbis-PS4-Toolchain"
+export PKGTOOL="/path/to/PkgTool.Core"
+export CLANG="/path/to/clang"
+export CREATE_FSELF="/path/to/create-fself"
+
+make probes
+~~~
+
+Le script produit les deux PKG et les valide avec PkgTool dans des dossiers uniques sous build/ et bin/. Il refuse d’écraser un dossier existant. Les variables PROBE_BUILD_DIR et PROBE_OUTPUT_DIR permettent de choisir d’autres chemins. La compilation et la validation du PKG ne remplacent pas un essai réel sur PS4; la CI ne lance pas ces sondes.
+
 ## 🤖 CI GitHub-hosted
 
 | Élément | Comportement |

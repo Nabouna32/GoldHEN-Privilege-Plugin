@@ -46,6 +46,8 @@ Les premiers fichiers de `#3` ne servent pas à conclure OFF contre ON : certain
 
 La sonde v1.07 regroupe les questions encore ouvertes dans une paire de PKG : bind TCP/UDP 53 et 443, lecture seule du premier secteur de `/dev/da0`, chargement d’un PRX témoin minimal, puis résolution et appel d’un export témoin par `sceKernelDlsym`. Le module n’a aucun effet de bord. Elle ne répète pas les essais déjà établis ci-dessus. Chaque rapport inclut la version, le commit, l’état de l’arbre source (`tree=clean`, `dirty` ou `unknown`) et l’identité du processus. Le build marque `dirty` si des sources suivies ou non suivies dans `Makefile`, `assets/`, `probes/` ou `scripts/build-probes.sh` diffèrent du commit. Les PKG sont compilés et validés, mais ces nouveaux essais attendent encore le lancement console.
 
+La sonde v1.08 est distincte : elle explore uniquement des zones encore absentes des mesures et de la paire v1.07 en attente. Elle demande quatre lectures sysctl allowlistées sans consigner leur valeur, ouvre/ferme des sockets ICMP bruts et route sans échange réseau, teste des permissions de pages mémoire sans écrire ni exécuter de code, puis ouvre/ferme en lecture seule quelques nœuds sans lire leur contenu ni appeler d’IOCTL. La paire v1.08 est construite et validée localement; les résultats console sont en attente.
+
 ## 🟢 Différences mesurées entre les sondes
 
 | Ressource | OFF | ON | Point d’entrée et limite |
