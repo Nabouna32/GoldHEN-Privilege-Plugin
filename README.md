@@ -19,7 +19,7 @@ Cette configuration donne les privilèges à Kodi et VLC au démarrage via GoldH
 
 ## Mesures de la sonde
 
-Les tests 01.04 ont mesuré `stat/lstat/fstat`, l’accès USB et à `app.db`, un bloc brut de `/dev/cd0`, les nœuds Bluetooth/USB et le partage mDNS de 5353. Les résultats détaillés sont dans la [matrice de preuves](docs/privilege-access-evidence.md). Le prochain passage se concentrera sur les requêtes mDNS/SSDP réelles, les API NetCtl, et l’identification ISO/UDF du média optique.
+La sonde 01.04 a établi les premiers contrastes USB, température, TCP/80, `lstat/fstat`, lecteur optique brut et nœuds Bluetooth. La 01.05 ajoute des requêtes DNS-SD/SSDP, NetCtl, signatures ISO/UDF et état du sysmodule Bluetooth. Les PKG 01.05 sont dans `bin/goldhen-probes-v105/`; ils sont validés, mais leurs rapports console restent à récupérer. Voir la [matrice de preuves et les procédures](docs/privilege-access-evidence.md).
 
 Pour la température, elle essaie les symboles libkernel puis les IOCTL documentés de `/dev/sbi` : CPU `0x4004A501` et SoC `0xC008A502` (IDs 0 à 15, borne de sécurité). Elle n’envoie aucune commande de ventilateur/ICC, n’écrit aucun fichier système, ne lit aucun contenu de disque dans les logs, et n’exécute pas de code généré.
 
@@ -31,4 +31,5 @@ Pour la température, elle essaie les symboles libkernel puis les IOCTL document
 - 🟢 Rapports 01.02 et 01.04 récupérés. `lstat()` renvoie EPERM sans PRX; avec PRX, `/dev/cd0` permet une lecture brute de 2048 octets et `/system_data/priv/mms/app.db` une lecture d’un octet.
 - 🟢 `/dev/bt` s’ouvre dans les deux modes; `/dev/wlanbt` et `/dev/ugen0.2` sont visibles uniquement avec PRX. Le chargement dynamique `dlopen` n’est pas pris en charge dans ce runtime.
 - 🟢 `SO_REUSEPORT` permet au mode PRX de se lier à UDP/5353; aucune réponse mDNS n’est arrivée pendant 250 ms.
-- ⚪ Les requêtes DNS-SD/SSDP réelles, NetCtl et les signatures ISO/UDF attendent la prochaine sonde.
+- 🟢 Les PKG 01.05 contenant DNS-SD/SSDP, NetCtl, signatures ISO/UDF et l’état Bluetooth sont construits et validés.
+- ⚪ Les rapports 01.05 attendent le lancement des deux sondes sur la PS4.

@@ -104,6 +104,19 @@ Les lignes de chemin de ces journaux ont un défaut de présentation : le sépar
 
 Les deux passent `pkg_validate`; seules ces deux versions de sondes restent dans `/data/pkg`.
 
+### Paquets 01.05 : nouvelle sonde réseau et média
+
+Les variantes ont été recompilées avec le même code et le même export local PS4-Kit; seule la configuration externe du PRX distingue le mode ON du mode OFF. LLVM 23.1.8 et le checkout PS4-Kit `a0a710f` ont été utilisés pour l’export runtime et le packaging. Les modules `libc.prx` et `libSceFios2.prx` ont passé le contrôle de hash imposé par `make-pkg.sh`.
+
+| PKG prêt à tester | Title ID | Mode | SHA-256 | Validation |
+|---|---|---|---|---|
+| `GHPR00001-privileges-off-01.05.pkg` | `GHPR00001` | sans PRX | `052832cff386fd5c2f10ee1315e9e6e273610a3017e4adee99cc01978ed3b368` | `pkg_validate` réussi |
+| `GHPR00002-privileges-on-01.05.pkg` | `GHPR00002` | PRX par Title ID | `a59fae433e258a9c9a461df783d6953db098017c7ef553634c4fd908beec89d9` | `pkg_validate` réussi |
+
+Les fichiers sont dans `bin/goldhen-probes-v105/`. La sonde 01.05 garde UID et Title ID comme contrôle, puis teste NetCtl (retours seulement), envoie une requête DNS-SD mDNS et un SSDP M-SEARCH, compte les réponses sans enregistrer le contenu, lit les signatures des secteurs optiques 16 et 256, appelle `fstatat()` sur trois chemins et demande l’état brut du sysmodule Bluetooth. Elle n’essaie pas de charger un module Bluetooth, de s’appairer, d’écrire sur le disque ou de modifier l’état système.
+
+**État console :** ces paquets sont construits et validés sur PC; ils ne sont pas encore lancés sur la PS4. Aucun résultat mDNS, SSDP, NetCtl, ISO/UDF ou état Bluetooth 01.05 ne doit être considéré comme observé avant récupération des deux rapports.
+
 ## Inventaire demandé : capacités et niveau de preuve
 
 Légende : **✅ observé** sur la PS4 dans le contexte indiqué; **⚪ non testé**; **🟠 affirmation trop générale ou non étayée**.
@@ -197,15 +210,14 @@ Le document ne reprend donc pas les valeurs présentées comme certaines dans le
 
 ## Prochaines sondes proposées
 
-Ordre retenu pour la prochaine itération :
+La sonde 01.05 construite ci-dessus couvre les quatre premiers points :
 
-1. **Découverte réseau réelle** : envoyer une requête DNS-SD mDNS (`_services._dns-sd._udp.local`) et un `M-SEARCH` SSDP, puis consigner seulement le nombre de réponses. Comparer les modes sans journaliser les noms d’hôtes ni adresses.
-2. **API réseau Orbis** : appeler `sceNetCtlInit/GetInfo` pour les codes appareil, lien, IP, route et DNS, en n’enregistrant que les codes retour; vérifier une alternative à `getifaddrs()` qui retourne `ENOTSUP` dans les deux modes.
-3. **Média optique** : lire quelques secteurs de métadonnées ISO9660/UDF et noter uniquement leurs signatures. Cela distingue un accès brut d’un volume reconnu; la lecture d’un film demande ensuite un disque DVD vidéo inséré et un test séparé de décodage.
-4. **Bluetooth** : remplacer le test `dlopen` par l’état du sysmodule et étudier les imports statiques disponibles. N’appeler une fonction d’énumération qu’après confirmation de son ABI; ne pas lancer d’appairage ni envoyer de rapports HID.
-5. **Systèmes de fichiers** : sonder `fstatat()` et `getfsstat()` en lecture seule pour les montages visibles. Les tests de création/écriture resteront cantonnés à un petit fichier temporaire appartenant à l’application; aucune écriture dans `/system`, `/user/app` ou les bases système.
+1. **Découverte réseau réelle** : une requête DNS-SD mDNS et un `M-SEARCH` SSDP sont envoyés; seul le nombre de réponses est journalisé.
+2. **API réseau Orbis** : NetCtl est interrogé pour appareil, lien, IP, route et DNS; seules les valeurs de retour sont enregistrées.
+3. **Média optique** : les secteurs 16 et 256 sont lus en lecture seule pour rechercher les marqueurs ISO9660/UDF.
+4. **Bluetooth** : l’état brut du sysmodule est demandé par l’API du Kit; aucun pairing, HID ou chargement dynamique n’est lancé.
 
-Les tests déjà concluants (accès USB témoin, `/dev/sbi` température, TCP/80, `lstat/fstat` de base) ne seront pas répétés dans chaque rapport, sauf un petit contrôle d’identité UID/Title ID pour garder la comparaison valide. Le prochain changement corrigera aussi les sauts de ligne manquants dans le journal 01.04.
+Après cette passe, la prochaine sonde pourra examiner `fstatat()` plus largement et la persistance dans un emplacement appartenant à l’application. Les tests déjà concluants (USB, `/dev/sbi`, TCP/80, `lstat/fstat`) ont été retirés; UID/Title ID restent comme contrôle d’identité. Le défaut de présentation des lignes `lstat/stat` de 01.04 n’existe pas dans cette sonde.
 
 ## Source et suivi
 
