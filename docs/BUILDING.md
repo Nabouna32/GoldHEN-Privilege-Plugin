@@ -49,7 +49,7 @@ Le fichier à utiliser avec le Plugin Loader est le **PRX final**. L’ELF et l�
 | Résultat | <code>gh_auto_jailbreak.prx</code>, téléversé dans l’exécution Actions pendant 30 jours |
 | Permissions | Lecture seule du dépôt ; aucun secret ou accès à une console |
 
-Les changements docs-only et les changements limités aux sondes laissent le job vert sans télécharger les SDK ni recompiler le plugin. Le lancement manuel force une compilation.
+Les PR docs-only et les changements limités aux sondes démarrent le job pour fournir le check obligatoire de protection de main. Seule l’étape légère de détection des fichiers s’exécute; elle saute le téléchargement des SDK, make plugin, le checksum et l’upload. Le check vert signifie « build non nécessaire », pas « PRX compilé ». Le lancement manuel force une compilation.
 
 ### 🧪 Pourquoi la CI utilise OpenOrbis
 
