@@ -30,6 +30,7 @@ static int32_t restore_privileges(void)
     if (result == 0) {
         g_restore_complete = true;
         g_jailbroken = false;
+        klog("[gh_auto_jailbreak] sys_sdk_unjailbreak succeeded\n");
     } else {
         klog("[gh_auto_jailbreak] sys_sdk_unjailbreak failed: 0x%08x\n",
              (uint32_t)result);
