@@ -1,63 +1,87 @@
-# Compilation et mise en place
+# 🧰 Compiler et récupérer le plugin
 
-Ce guide distingue le build des sondes PKG du build du plugin GoldHEN. Les deux utilisent PS4-Kit, mais le plugin nécessite aussi le GoldHEN Plugin SDK. Les commandes écrivent dans des dossiers de sortie datés et refusent de remplacer un build existant.
+Ce guide décrit le build local, la compilation automatisée et la récupération du <code>.prx</code> final. La compilation ne valide pas le fonctionnement sur console.
 
-## Sondes OFF/ON
+## 🧱 Build local sous Linux ou WSL
 
-Depuis WSL, définir les outils déjà installés :
+### 🧩 Prérequis
 
-```bash
-export PS4_KIT_SDK=/home/benjamin/dev/toolchains/ps4-kit
-export PS4_KIT_SOURCE=/home/benjamin/dev/projects/ps4-kit
-export OPENORBIS=/home/benjamin/dev/build/goldhen-probes-v105-openorbis
-export PKGTOOL=/home/benjamin/dev/build/goldhen-probes/tools/pkgtool-fixed/PkgTool.Core
-export CREATE_FSELF=/home/benjamin/dev/toolchains/ps4-kit-create-fself/2984120f46a613444792d600b8682973970bf2f3/bin/create-fself
-export CLANG=/home/benjamin/dev/toolchains/llvm-23.1.8/bin/clang-23
-cd /mnt/c/dev/projects/PluginGoldhen
-make probes
-```
+| Outil | Version / contenu requis |
+|---|---|
+| Export PS4-Kit | Dossier avec <code>link.x</code>, <code>include/</code> et <code>lib/</code> |
+| GoldHEN Plugin SDK | Checkout contenant <code>include/Common.h</code>, <code>source/GoldHEN.c</code>, <code>source/Syscall.c</code> et <code>crt/crtprx.c</code> |
+| Clang et LLD | Même version majeure, compatibles avec l’export choisi |
+| <code>create-fself</code> | Outil Linux capable de produire un PRX avec l’option <code>-lib</code> |
 
-`OPENORBIS` doit contenir `bin/linux/create-gp4` et les modules runtime attendus par le packaging PS4-Kit. Le script appelle l’export runtime, compile la sonde 01.06 une fois par mode, crée les PKG et exécute `pkg_validate` sur chacun. Les sorties sont sous `bin/goldhen-probes-v2/<run-id>/packages/`; les intermédiaires sont sous `build/goldhen-probes-v2/<run-id>/`. `make` lance la même cible `probes`.
+### 🧾 Commandes
 
-## Plugin GoldHEN
+Adapter uniquement les chemins aux outils installés sur la machine :
 
-Le plugin se compile séparément. `GOLDHEN_SDK` doit être le checkout du GoldHEN Plugin SDK avec `include/Common.h`, `source/GoldHEN.c`, `source/Syscall.c` et `crt/crtprx.c`.
+~~~bash
+export PS4_KIT_SDK="/path/to/ps4-kit-export"
+export GOLDHEN_SDK="/path/to/GoldHEN_Plugins_SDK"
+export CLANG="/path/to/clang-23"
+export LD="/path/to/ld.lld-23"
+export CREATE_FSELF="/path/to/create-fself"
 
-```bash
-export PS4_KIT_SDK=/home/benjamin/dev/toolchains/ps4-kit
-export GOLDHEN_SDK=/mnt/c/dev/tools/GoldHEN_Plugins_SDK
-export CLANG=/home/benjamin/dev/toolchains/llvm-23.1.8/bin/clang-23
-export LD=/home/benjamin/dev/toolchains/llvm-23.1.8/bin/ld.lld-23
-export CREATE_FSELF=/home/benjamin/dev/build/host-tools/bin/create-fself
-cd /mnt/c/dev/projects/PluginGoldhen
 make plugin
-```
+~~~
 
-La sortie installable est `bin/gh-auto-jailbreak/<run-id>/gh_auto_jailbreak.prx`. Le `.elf` et le `.oelf` sont des intermédiaires. Le Plugin Loader doit recevoir le `.prx` final créé par `create-fself`; transférer le `.oelf` provoquait auparavant le rejet `0x80020008`.
+Le script refuse d’écraser un build existant. Il génère un dossier de build et un dossier de sortie distincts. Pour choisir les emplacements :
 
-## Build vérifié dans WSL
+~~~bash
+PLUGIN_BUILD_DIR="/tmp/gh-plugin-build" \
+PLUGIN_OUTPUT_DIR="/tmp/gh-plugin-output" \
+make plugin
+~~~
 
-`make plugin` a réussi avec les outils indiqués ci-dessus et a produit le PRX final `bin/gh-auto-jailbreak/20270101T063658Z-21454/gh_auto_jailbreak.prx` (53 456 octets, SHA-256 `7c266071d17ba6227bcdf4c4b08a69460c2081ff207971d7ee96a3da15f8d436`). La chaîne `jailbreak_rc` est absente du binaire. Ce nouveau fichier n’a pas été transféré sur la console. `bash -n` sur les scripts et `make -n` sur les deux cibles passent aussi.
-## Déploiement du PRX
+Le fichier à utiliser avec le Plugin Loader est le **PRX final**. L’ELF et l’OELF sont des intermédiaires, pas le plugin à installer.
 
-1. Transférer le `.prx` final vers `/data/GoldHEN/plugins/gh_auto_jailbreak.prx`.
-2. Sauvegarder le `plugins.ini` actif avant modification.
-3. Ajouter le chemin du plugin uniquement sous les Title IDs voulus. Pour les sondes, garder `GHPR00001` absent et mettre l’entrée sous `GHPR00002`. Kodi et VLC utilisent leurs sections exactes. Ne pas ajouter `[default]` pour préserver le témoin OFF.
-4. Relancer l’application ciblée afin que GoldHEN charge sa section. Vérifier le chargement dans klog et l’effet dans le rapport de la sonde; le plugin ne journalise pas `jailbreak_rc`.
+## 🤖 CI GitHub-hosted
 
-Le modèle de configuration est [`config/plugins.ini.probe-test`](../config/plugins.ini.probe-test). La configuration réelle de la console peut contenir d’autres entrées : les préserver lors d’une mise à jour.
+| Élément | Comportement |
+|---|---|
+| Runner | <code>ubuntu-24.04</code> hébergé par GitHub |
+| Déclencheurs | PR vers <code>main</code>, push sur <code>main</code>, lancement manuel |
+| Compilation | Seulement si <code>plugin_src/</code>, <code>scripts/build-plugin.sh</code>, <code>Makefile</code>, <code>ci/toolchain.lock.json</code> ou le workflow CI change |
+| SDK | OpenOrbis v0.5.4 et GoldHEN Plugin SDK verrouillés dans [<code>ci/toolchain.lock.json</code>](../ci/toolchain.lock.json) |
+| Contrôle d’intégrité | SHA-256 de l’archive OpenOrbis vérifié avant extraction |
+| Résultat | <code>gh_auto_jailbreak.prx</code>, téléversé dans l’exécution Actions pendant 30 jours |
+| Permissions | Lecture seule du dépôt ; aucun secret ou accès à une console |
 
-## Recette historique
+Les changements docs-only et les changements limités aux sondes laissent le job vert sans télécharger les SDK ni recompiler le plugin. Le lancement manuel force une compilation.
 
-La recette de `plugin_src/gh_auto_jailbreak/Makefile` a été supprimée après validation, car elle dépendait de `common/plugin_common.c`, qui n’existe pas dans ce dépôt. La cible racine `make plugin` est maintenant la seule recette documentée pour compiler le PRX.
+### 🧪 Pourquoi la CI utilise OpenOrbis
 
-## Vérification rapide
+Le dépôt PS4-Kit ne publie pas d’export SDK binaire récupérable par le runner. La CI utilise donc une version OpenOrbis verrouillée comme sysroot de build. Le même script a aussi été compilé localement avec l’export PS4-Kit et avec OpenOrbis v0.5.4. Cette CI vérifie que le code produit un PRX avec sa chaîne verrouillée ; elle ne qualifie pas automatiquement chaque nouvelle révision de l’export PS4-Kit.
 
-```bash
-bash -n scripts/build-probes.sh
-bash -n scripts/build-plugin.sh
-make -n probes
-make -n plugin
-```
+Pour faire évoluer l’environnement CI, mettre à jour le tag et le SHA-256 OpenOrbis dans le verrou, puis vérifier un build complet. Le commit du GoldHEN Plugin SDK est également mis à jour explicitement. Les changements de versions de GitHub Actions sont proposés par Dependabot.
 
-`make -n` affiche les commandes sans compiler ni modifier les sorties.
+## 📦 Télécharger l’artefact
+
+1. Ouvrir l’onglet **Actions** du dépôt.
+2. Choisir une exécution réussie de **GoldHEN PRX CI**.
+3. Télécharger l’artefact <code>gh-auto-jailbreak-prx-&lt;commit&gt;</code>.
+4. Vérifier la somme SHA-256 affichée dans les logs de l’étape **Record PRX checksum**.
+
+Les artefacts Actions expirent après 30 jours. Pour une distribution durable, publier une GitHub Release avec une version et des notes après validation du build et du test console. La CI ne publie pas automatiquement une release.
+
+## 🕒 Mises à jour automatiques
+
+Dependabot contrôle chaque jour les références GitHub Actions à **03:00 Europe/Paris** et regroupe les mises à jour en une PR. Un workflow planifié à la même heure compare aussi le dernier release OpenOrbis (y compris le digest de l’archive) et le commit de la branche principale du GoldHEN Plugin SDK avec le verrou local. Les écarts apparaissent dans le résumé de l’exécution **Check PS4 toolchain updates**.
+
+Le contrôle amont est en lecture seule : il ne modifie pas <code>main</code> et ne crée pas de PR automatique. Après vérification d’un nouvel export ou commit, actualiser <code>ci/toolchain.lock.json</code> dans une PR ; la CI PRX compile alors le candidat. Cette étape de revue évite qu’un changement SDK soit promu sans build réussi.
+
+Le dépôt n’a pas de dépendances npm, Python ou Go déclarées localement. Les versions des toolchains téléchargées par la CI sont donc verrouillées dans le fichier JSON et révisées explicitement. Les heures planifiées suivent l’heure d’été/hiver ; GitHub peut retarder un workflow en période de charge.
+
+## ✅ Avant de fusionner un changement de build
+
+- [ ] Le workflow Actions passe sur une modification du plugin.
+- [ ] Un changement docs-only ne télécharge pas la toolchain et ne lance pas <code>make plugin</code>.
+- [ ] L’artefact contient un <code>.prx</code> non vide, et le hash est présent dans les logs.
+- [ ] Le test sur console est décrit séparément du résultat de compilation.
+- [ ] Le catalogue des privilèges distingue les résultats mesurés des pistes.
+
+## 🔒 Portée du build
+
+La compilation ne prouve pas que le plugin a été chargé par GoldHEN, qu’il a agi pour un Title ID donné ou que toutes les ressources système sont accessibles. Ces points nécessitent une validation console et des sondes indépendantes ; voir le [catalogue](privilege-access-evidence.md).
