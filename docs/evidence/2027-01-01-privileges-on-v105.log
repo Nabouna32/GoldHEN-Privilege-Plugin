@@ -1,0 +1,19 @@
+probe=goldhen_privilege_on
+uid=0 euid=0 gid=0 egid=0 pid=78
+report_path=/data/gh_probe_privileges_on_v105.txt
+netctl_init rc=0
+netctl_info name=device code=1 rc=0 value_logged=no
+netctl_info name=link code=4 rc=0 value_logged=no
+netctl_info name=ip code=14 rc=0 value_logged=no
+netctl_info name=route code=16 rc=0 value_logged=no
+netctl_info name=dns_primary code=17 rc=0 value_logged=no
+netctl_info name=dns_secondary code=18 rc=0 value_logged=no
+netctl_term called=yes
+multicast_query name=dns_sd_mdns reuseaddr_rc=0 reuseaddr_errno=0 reuseport_rc=0 reuseport_errno=0 bind_rc=0 bind_errno=0 fallback_bind_rc=-2 fallback_bind_errno=0 join_rc=0 join_errno=0 send_bytes=46 send_errno=0 replies=2 payload_logged=no
+multicast_query name=ssdp_m_search reuseaddr_rc=0 reuseaddr_errno=0 reuseport_rc=0 reuseport_errno=0 bind_rc=0 bind_errno=0 fallback_bind_rc=-2 fallback_bind_errno=0 join_rc=0 join_errno=0 send_bytes=94 send_errno=0 replies=19 payload_logged=no
+optical_probe name=sector16_iso9660 offset=32768 read_bytes=2048 errno=0 iso9660_signature=no udf_tag_id=16896 content_logged=no
+optical_probe name=sector256_udf_anchor offset=524288 read_bytes=2048 errno=0 iso9660_signature=no udf_tag_id=2 content_logged=no
+fstatat path=/mnt/usb0 rc=-1 errno=78 type=unknown
+fstatat path=/system_data rc=-1 errno=78 type=unknown
+fstatat path=/dev/cd0 rc=-1 errno=78 type=unknown
+bluetooth_sysmodule id=0x00fb is_loaded_rc=-2141581311 result_interpreted=no

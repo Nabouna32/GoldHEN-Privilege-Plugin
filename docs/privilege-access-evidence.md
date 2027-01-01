@@ -104,18 +104,43 @@ Les lignes de chemin de ces journaux ont un défaut de présentation : le sépar
 
 Les deux passent `pkg_validate`; seules ces deux versions de sondes restent dans `/data/pkg`.
 
-### Paquets 01.05 : nouvelle sonde réseau et média
+### Résultats réels des sondes 01.05
 
-Les variantes ont été recompilées avec le même code et le même export local PS4-Kit; seule la configuration externe du PRX distingue le mode ON du mode OFF. LLVM 23.1.8 et le checkout PS4-Kit `a0a710f` ont été utilisés pour l’export runtime et le packaging. Les modules `libc.prx` et `libSceFios2.prx` ont passé le contrôle de hash imposé par `make-pkg.sh`.
+Les rapports ont été récupérés par FTP depuis `/data` après le lancement des deux PKG :
+
+- [GHPR00001 sans PRX](evidence/2027-01-01-privileges-off-v105.log)
+- [GHPR00002 avec PRX](evidence/2027-01-01-privileges-on-v105.log)
+
+| Vérification | GHPR00001 sans PRX | GHPR00002 avec PRX |
+|---|---|---|
+| UID/EUID/GID/EGID | `1/1/1/1` | `0/0/0/0` |
+| NetCtl init | `rc=0` | `rc=0` |
+| NetCtl appareil, lien, IP, route, DNS | Les six `GetInfo` retournent `rc=0`; valeurs non journalisées | Les six `GetInfo` retournent `rc=0`; valeurs non journalisées |
+| mDNS : bind UDP/5353 | `EACCES`; bind de secours sur port éphémère réussi | Bind UDP/5353 réussi |
+| mDNS : join/send | Join réussi; requête DNS-SD de 46 octets envoyée | Join réussi; requête DNS-SD de 46 octets envoyée |
+| Datagrams observés sur socket mDNS | `1` | `2` |
+| SSDP : bind/join/send | Bind et join réussis; M-SEARCH de 94 octets envoyé | Bind et join réussis; M-SEARCH de 94 octets envoyé |
+| Datagrams observés sur socket SSDP | `1` | `19` |
+| Lecteur optique | `/dev/cd0` absent (`ENOENT`) | Lecture de 2048 octets aux secteurs 16 et 256; aucune signature ISO9660; tag UDF `2` au secteur 256 |
+| `fstatat()` | `errno=78` pour les trois chemins | `errno=78` pour les trois chemins |
+| État brut du sysmodule Bluetooth HID | `-2141581311` (`0x805A1001`) | `-2141581311` (`0x805A1001`) |
+
+**Interprétation :** NetCtl est appelable dans les deux modes pour les champs testés; le succès de `GetInfo` ne dit pas si les valeurs IP/DNS sont configurées puisque la sonde ne les affiche pas. Le privilège change bien le bind direct sur UDP/5353. Les requêtes mDNS et SSDP partent dans les deux modes.
+
+La sonde compte les datagrammes reçus sans analyser leur contenu. Le champ `replies` des journaux doit donc être lu comme un nombre de datagrammes, pas comme un nombre de réponses valides : il peut inclure la copie locale de la requête multicast. Les nombres `1`, `2` et `19` ne prouvent pas à eux seuls la découverte d’appareils. La prochaine version devra vérifier le bit QR des paquets DNS et la ligne de statut HTTP des messages SSDP avant de compter une réponse.
+
+La lecture au secteur UDF 256 a renvoyé un tag ID 2, cohérent avec un descripteur Anchor Volume Descriptor Pointer, mais la sonde ne valide ni le CRC/tag checksum ni les descripteurs de volume suivants. On peut conclure à l’accès brut à ces secteurs et à la présence d’un marqueur plausible, pas à une lecture DVD complète. `fstatat()` renvoie le même errno 78 sur tous les chemins dans les deux modes; le résultat ne montre aucune différence d’élévation et reste à vérifier comme API non prise en charge par ce runtime. Le résultat Bluetooth est gardé brut et non interprété; il est identique dans les deux modes et ne prouve ni l’état fonctionnel du Bluetooth ni un accès HID.
+
+### Paquets 01.05
 
 | PKG prêt à tester | Title ID | Mode | SHA-256 | Validation |
 |---|---|---|---|---|
 | `GHPR00001-privileges-off-01.05.pkg` | `GHPR00001` | sans PRX | `052832cff386fd5c2f10ee1315e9e6e273610a3017e4adee99cc01978ed3b368` | `pkg_validate` réussi; transféré dans `/data/pkg`; SHA relu par FTP identique |
 | `GHPR00002-privileges-on-01.05.pkg` | `GHPR00002` | PRX par Title ID | `a59fae433e258a9c9a461df783d6953db098017c7ef553634c4fd908beec89d9` | `pkg_validate` réussi; transféré dans `/data/pkg`; SHA relu par FTP identique |
 
-Les fichiers sont dans `bin/goldhen-probes-v105/` et sur la console dans `/data/pkg/`; les deux fichiers ont été relus par FTP et leurs SHA-256 correspondent aux PKG locaux. La sonde 01.05 garde UID et Title ID comme contrôle, puis teste NetCtl (retours seulement), envoie une requête DNS-SD mDNS et un SSDP M-SEARCH, compte les réponses sans enregistrer le contenu, lit les signatures des secteurs optiques 16 et 256, appelle `fstatat()` sur trois chemins et demande l’état brut du sysmodule Bluetooth. Elle n’essaie pas de charger un module Bluetooth, de s’appairer, d’écrire sur le disque ou de modifier l’état système.
+Les fichiers sont dans `bin/goldhen-probes-v105/` et sur la console dans `/data/pkg/`; les deux fichiers ont été relus par FTP et leurs SHA-256 correspondent aux PKG locaux. La sonde 01.05 garde UID et Title ID comme contrôle, puis teste NetCtl (retours seulement), envoie une requête DNS-SD mDNS et un SSDP M-SEARCH, compte les datagrammes sans enregistrer le contenu, lit les signatures des secteurs optiques 16 et 256, appelle `fstatat()` sur trois chemins et demande l’état brut du sysmodule Bluetooth. Elle n’essaie pas de charger un module Bluetooth, de s’appairer, d’écrire sur le disque ou de modifier l’état système.
 
-**État console :** les paquets sont transférés dans `/data/pkg` et leur intégrité a été vérifiée par relecture FTP. Ils ne sont pas encore installés/lancés sur la PS4. Aucun résultat mDNS, SSDP, NetCtl, ISO/UDF ou état Bluetooth 01.05 ne doit être considéré comme observé avant récupération des deux rapports.
+**État console :** les paquets ont été lancés; les rapports sont archivés ci-dessus. L’ancien 01.04 a été supprimé de `/data/pkg`; Kodi/VLC et les deux nouveaux PKG 01.05 sont restés présents.
 
 ## Inventaire demandé : capacités et niveau de preuve
 
@@ -210,14 +235,14 @@ Le document ne reprend donc pas les valeurs présentées comme certaines dans le
 
 ## Prochaines sondes proposées
 
-La sonde 01.05 construite ci-dessus couvre les quatre premiers points :
+Après les résultats 01.05 ci-dessus, la sonde suivante devra qualifier les réponses réseau. La 01.05 couvre déjà les premiers points :
 
-1. **Découverte réseau réelle** : une requête DNS-SD mDNS et un `M-SEARCH` SSDP sont envoyés; seul le nombre de réponses est journalisé.
+1. **Découverte réseau réelle** : une requête DNS-SD mDNS et un `M-SEARCH` SSDP sont envoyés; le nombre de datagrammes est journalisé, sans analyse de leur contenu. Une prochaine sonde doit reconnaître les réponses protocolaires avant de les compter.
 2. **API réseau Orbis** : NetCtl est interrogé pour appareil, lien, IP, route et DNS; seules les valeurs de retour sont enregistrées.
 3. **Média optique** : les secteurs 16 et 256 sont lus en lecture seule pour rechercher les marqueurs ISO9660/UDF.
 4. **Bluetooth** : l’état brut du sysmodule est demandé par l’API du Kit; aucun pairing, HID ou chargement dynamique n’est lancé.
 
-Après cette passe, la prochaine sonde pourra examiner `fstatat()` plus largement et la persistance dans un emplacement appartenant à l’application. Les tests déjà concluants (USB, `/dev/sbi`, TCP/80, `lstat/fstat`) ont été retirés; UID/Title ID restent comme contrôle d’identité. Le défaut de présentation des lignes `lstat/stat` de 01.04 n’existe pas dans cette sonde.
+Ensuite, la prochaine sonde pourra examiner la persistance dans un emplacement appartenant à l’application; `fstatat()` renvoie actuellement errno 78 dans les deux modes et ne mérite pas d’être répété sans changement de runtime. Les tests déjà concluants (USB, `/dev/sbi`, TCP/80, `lstat/fstat`) ont été retirés; UID/Title ID restent comme contrôle d’identité. Le défaut de présentation des lignes `lstat/stat` de 01.04 n’existe pas dans cette sonde.
 
 ## Source et suivi
 

@@ -32,4 +32,5 @@ Pour la température, elle essaie les symboles libkernel puis les IOCTL document
 - 🟢 `/dev/bt` s’ouvre dans les deux modes; `/dev/wlanbt` et `/dev/ugen0.2` sont visibles uniquement avec PRX. Le chargement dynamique `dlopen` n’est pas pris en charge dans ce runtime.
 - 🟢 `SO_REUSEPORT` permet au mode PRX de se lier à UDP/5353; aucune réponse mDNS n’est arrivée pendant 250 ms.
 - 🟢 Les PKG 01.05 contenant DNS-SD/SSDP, NetCtl, signatures ISO/UDF et l’état Bluetooth sont construits et validés.
-- ⚪ Les rapports 01.05 attendent le lancement des deux sondes sur la PS4.
+- 🟢 Rapports 01.05 récupérés : NetCtl répond dans les deux modes; bind mDNS/5353 réservé au mode PRX; lectures optiques montrent un tag UDF 2 au secteur 256.
+- ⚪ Les datagrammes mDNS/SSDP n’ont pas encore été qualifiés comme réponses protocolaires; la sonde suivante devra les parser. `fstatat` et l’état Bluetooth brut sont identiques/indisponibles dans les deux modes.
