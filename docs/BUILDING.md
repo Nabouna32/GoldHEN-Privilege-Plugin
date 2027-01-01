@@ -41,7 +41,7 @@ Le fichier à utiliser avec le Plugin Loader est le **PRX final**. L’ELF et l�
 
 | Élément | Comportement |
 |---|---|
-| Runner | <code>ubuntu-24.04</code> hébergé par GitHub |
+| Runner | <code>ubuntu-26.04</code> hébergé par GitHub |
 | Déclencheurs | PR vers <code>main</code>, push sur <code>main</code>, lancement manuel |
 | Compilation | Seulement si <code>plugin_src/</code>, <code>scripts/build-plugin.sh</code>, <code>Makefile</code>, <code>ci/toolchain.lock.json</code> ou le workflow CI change |
 | SDK | OpenOrbis v0.5.4 et GoldHEN Plugin SDK verrouillés dans [<code>ci/toolchain.lock.json</code>](../ci/toolchain.lock.json) |
