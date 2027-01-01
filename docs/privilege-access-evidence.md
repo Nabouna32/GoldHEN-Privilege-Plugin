@@ -118,7 +118,20 @@ Les deux PKG 01.05 ont été validés, transférés puis lancés. Ils ont depuis
 | `GHPR00001-privileges-off-01.06.pkg` | `GHPR00001` | sans PRX | `f497ccf0557ed31d849f58e8fa4124ad13862e5a82f6c1e2ff49f9605f40c3ee` | `pkg_validate` réussi; envoyé et SHA relu via FTP |
 | `GHPR00002-privileges-on-01.06.pkg` | `GHPR00002` | PRX par Title ID | `dc3b3cf2641aa1d4544d0a4de543646546935f0adfc21940069c52203667422e` | `pkg_validate` réussi; envoyé et SHA relu via FTP |
 
-01.06 remplace les vérifications déjà communes par trois essais ciblés : réponses protocolaires mDNS/SSDP (QR DNS ou statut HTTP 200), chaîne UDF à partir de l’ancre du secteur 256 avec contrôle checksum/CRC et lecture du seul nombre d’entrées de `/user/app` sans enregistrer les Title IDs. Les vérifications sans question de privilège discriminante sont retirées. Rapports attendus : `/data/gh_probe_privileges_off_v106.txt` et `/data/gh_probe_privileges_on_v106.txt` (fallback `/savedata0`). Les résultats 01.06 ne sont pas encore mesurés sur la console.
+01.06 remplace les vérifications déjà communes par trois essais ciblés : réponses protocolaires mDNS/SSDP (QR DNS ou statut HTTP 200), chaîne UDF à partir de l’ancre du secteur 256 avec contrôle checksum/CRC, et nombre d’entrées de `/user/app` sans enregistrer les Title IDs. Les rapports ont été récupérés depuis `/data` après lancement des deux sondes :
+
+- [Rapport OFF 01.06](evidence/2027-01-01-privileges-off-v106.log)
+- [Rapport ON 01.06](evidence/2027-01-01-privileges-on-v106.log)
+
+| Vérification | GHPR00001 sans PRX | GHPR00002 avec PRX | Conclusion |
+|---|---|---|---|
+| UID/EUID/GID/EGID | `1/1/1/1` | `0/0/0/0` | Le PRX élève bien l’identité du processus ciblé. |
+| Réponse mDNS (DNS QR) | 1 réponse valide; bind 5353 refusé `EACCES`, fallback éphémère réussi | 1 réponse valide; bind 5353 réussi | Les deux modes ont reçu une réponse; le gain mesuré reste la réservation directe du port 5353 avec PRX. Un seul essai, sans source ni contenu enregistrés. |
+| Réponse SSDP (`HTTP/1.x 200`) | 18 réponses valides | 20 réponses valides | Les deux modes communiquent avec des répondants SSDP. Ces compteurs uniques, pris à des instants distincts, ne prouvent pas un avantage du PRX. |
+| Lecteur optique / UDF | `/dev/cd0` absent (`ENOENT`) | Lecture 2048 octets; ISO9660 absent; ancre UDF tag 2, checksum et CRC valides; VDS à LBA 32, 32 Kio lus : 1 PVD, 1 partition, 1 LVD, 1 terminateur, aucune erreur | L’accès brut et la lecture de la chaîne UDF sont confirmés uniquement avec PRX; lecture d’un film non testée. |
+| `/user/app` | `opendir` échoue `ENOENT` | `opendir` réussit; 41 entrées; noms non journalisés | L’énumération du répertoire est confirmée uniquement avec PRX; cela ne prouve pas l’accès au contenu de chaque application. |
+
+Le résultat mDNS est compatible avec une réponse réelle puisque le parseur ne compte que les datagrammes ayant le bit DNS QR à 1. Comme ni l’adresse source ni le contenu n’ont été conservés, on ne l’utilise pas pour identifier un service. SSDP est confirmé dans les deux modes; l’écart de compte 18/20 n’est pas traité comme une différence de privilège. La sonde n’a pas modifié de fichier ni écrit de données sur le disque optique.
 
 ## Catalogue complet des pistes à vérifier
 
@@ -141,8 +154,8 @@ Légende : **🟢 écart confirmé**, **🟡 accès partiellement mesuré**, **�
 | Périphériques USB bas niveau (`/dev/ugen*`, `/dev/uhid*`), claviers/IR/CEC | 🟡 `/dev/ugen0.2` visible avec PRX; contrôle réel non testé | Inventorier les noms sans les journaliser; tester au plus `open(O_RDONLY|O_NONBLOCK)` sur un nœud choisi. Ne pas envoyer de rapports HID ni de commandes CEC. |
 | Bluetooth et manettes tierces | ⚪ Accès fonctionnel non établi | Vérifier imports statiques/API déclarées puis une lecture d’état sans pairing. Pas de pairing, émission HID ou changement de contrôleur dans la sonde. |
 | Ports TCP privilégiés (<1024) | 🟢 TCP/80 refusé sans PRX, bind réussi avec PRX | `socket(AF_INET, SOCK_STREAM, 0)` puis `bind()` sur le port; journaliser retour et `errno`. Le test ne lance pas un serveur complet. |
-| mDNS / DNS-SD UDP 5353 | 🟢 Bind 5353 différentiel; réponse protocolaire à qualifier | `SO_REUSEADDR`, `SO_REUSEPORT`, `bind(0.0.0.0:5353)`, `IP_ADD_MEMBERSHIP(224.0.0.251)`, requête PTR `_services._dns-sd._udp.local`, QR=0x8001; compter seulement les paquets DNS avec QR=1. |
-| SSDP / UPnP UDP 1900 | ⚪ Échange réel à qualifier; bind seul ne suffit pas | Joindre `239.255.255.250`, envoyer `M-SEARCH * HTTP/1.1` avec `MAN: "ssdp:discover"`, `MX: 1`, `ST: ssdp:all`; compter uniquement les messages dont la ligne initiale est `HTTP/1.x 200`. Si aucun écart OFF/ON n’apparaît, retirer de la matrice. |
+| mDNS / DNS-SD UDP 5353 | 🟢 Bind direct 5353 différentiel; réponse QR observée dans les deux modes | `SO_REUSEADDR`, `SO_REUSEPORT`, `bind(0.0.0.0:5353)`, `IP_ADD_MEMBERSHIP(224.0.0.251)`, requête PTR `_services._dns-sd._udp.local`, QR=0x8001; compter seulement les paquets DNS avec QR=1. |
+| SSDP / UPnP UDP 1900 | ⚪ Réponses HTTP 200 observées dans les deux modes; aucun gain de privilège établi | 01.06 a reçu 18 réponses OFF et 20 ON. Ne pas traiter cet écart ponctuel comme un gain; ne pas garder SSDP dans la matrice des différences tant qu’un essai répété ne montre pas une permission bloquée en OFF. |
 | Sockets raw ICMP, ping et Wake-on-LAN | ⚪ Le socket seul ne valide pas l’échange réseau | Un essai ICMP doit utiliser une cible locale choisie, un paquet et un délai courts; ne pas scanner le réseau. WoL reste séparé, car il réveille effectivement une machine. |
 | DNS externe, interfaces, multicast, sockets POSIX/libSceNet | ⚪ Connectivité applicative non établie | Résoudre un nom de test puis ouvrir une connexion TCP courte; ne jamais imprimer IP, MAC, SSID ou DNS. `sceNetCtlGetInfo` ne suffit pas à prouver la résolution ou la connectivité. |
 | SMB/NFS en espace utilisateur et montage noyau | ⚪ Non testé dans Kodi/VLC par cette sonde | Séparer client SMB/NFS de `mount/nmount`; tester d’abord une lecture de partage connue dans l’application. Un montage noyau ne sera pas tenté dans cette sonde. |

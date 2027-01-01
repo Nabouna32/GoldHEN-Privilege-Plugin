@@ -1,0 +1,9 @@
+probe=goldhen_privilege_on
+uid=0 euid=0 gid=0 egid=0 pid=94
+report_path=/data/gh_probe_privileges_on_v106.txt
+query name=dns_sd_mdns bind_rc=0 bind_errno=0 fallback_bind_rc=-2 fallback_bind_errno=0 join_rc=0 join_errno=0 send_bytes=46 send_errno=0 valid_responses=1 ignored_datagrams=1 parser=dns_qr
+query name=ssdp_m_search bind_rc=0 bind_errno=0 fallback_bind_rc=-2 fallback_bind_errno=0 join_rc=0 join_errno=0 send_bytes=94 send_errno=0 valid_responses=20 ignored_datagrams=1 parser=ssdp_http_200
+iso9660_probe read_bytes=2048 errno=0 signature=no content_logged=no
+udf_anchor read_bytes=2048 errno=0 tag_id=2 tag_checksum_ok=yes descriptor_crc_ok=yes main_vds_bytes=32768 main_vds_lba=32
+udf_vds blocks_read=16 primary=1 partition=1 logical=1 terminating=1 invalid_tag_or_crc=0
+user_app opendir_rc=0 entries=41 read_errno=0 names_logged=no

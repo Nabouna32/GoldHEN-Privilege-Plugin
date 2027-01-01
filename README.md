@@ -21,12 +21,12 @@ Cette configuration donne les privilèges à Kodi et VLC au démarrage via GoldH
 
 01.04 a confirmé des écarts d’accès USB, température `/dev/sbi`, TCP/80, chemins système et lecture brute du lecteur optique. 01.05 a confirmé en plus le bind mDNS/5353 différentiel et le marqueur UDF au secteur 256; ses compteurs de datagrammes ne sont pas une preuve de réponses protocolaires. Les résultats identiques ou non concluants ne sont pas repris comme écarts.
 
-01.06 est compilé et transféré dans `PS4:/data/pkg/`. Il vérifie les réponses DNS/SSDP, la chaîne UDF et l’inventaire anonymisé de `/user/app`. Le catalogue des autres pistes, dont `sys_dynlib_dlsym`, `sceKernelDlsym` et `sceKernelLoadStartModule`, avec méthodes et statuts, est dans la [documentation des preuves](docs/privilege-access-evidence.md).
+01.06 est compilé, transféré et lancé. Les rapports DNS/SSDP, UDF et `/user/app` ont été récupérés et sont archivés dans `docs/evidence/`. Les réponses mDNS et SSDP apparaissent dans les deux modes; l’accès à `/dev/cd0` et l’énumération de `/user/app` réussissent seulement avec PRX. Le catalogue des autres pistes, dont `sys_dynlib_dlsym`, `sceKernelDlsym` et `sceKernelLoadStartModule`, avec méthodes et statuts, est dans la [documentation des preuves](docs/privilege-access-evidence.md).
 
 ## État
 
 - 🟢 PKG 01.06 OFF/ON compilés, `pkg_validate` réussi, SHA relu via FTP.
 - 🟢 Anciens PKG de sondes 01.04 et 01.05 retirés de `/data/pkg/`.
 - 🟢 Rapports 01.02, 01.04 et 01.05 récupérés et archivés.
-- ⚪ Rapports 01.06 en attente de lancement sur la PS4.
+- 🟢 Rapports 01.06 OFF/ON récupérés et archivés; UDF et `/user/app` accessibles uniquement avec PRX dans ces essais.
 - ⚪ Chargement dynamique PRX, écriture canari USB, JIT réel et pistes matériel/app restent dans le catalogue de test.
