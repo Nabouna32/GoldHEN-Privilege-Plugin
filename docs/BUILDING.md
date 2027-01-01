@@ -51,9 +51,9 @@ Le fichier à utiliser avec le Plugin Loader est le **PRX final**. L’ELF et l�
 
 Les PR docs-only et les changements limités aux sondes démarrent le job pour fournir le check obligatoire de protection de main. Seule l’étape légère de détection des fichiers s’exécute; elle saute le téléchargement des SDK, make plugin, le checksum et l’upload. Le check vert signifie « build non nécessaire », pas « PRX compilé ». Le lancement manuel force une compilation.
 
-### 🧪 Pourquoi la CI utilise OpenOrbis
+### 🧪 Toolchains locales et CI
 
-Le dépôt PS4-Kit ne publie pas d’export SDK binaire récupérable par le runner. La CI utilise donc une version OpenOrbis verrouillée comme sysroot de build. Le même script a aussi été compilé localement avec l’export PS4-Kit et avec OpenOrbis v0.5.4. Cette CI vérifie que le code produit un PRX avec sa chaîne verrouillée ; elle ne qualifie pas automatiquement chaque nouvelle révision de l’export PS4-Kit.
+Le build local de PS4-Kit utilise son export préparé avec LLVM/Clang 23.1.8; garde Clang et LLD de la même version majeure que cet export. La CI n’a pas accès à cet export privé/non publié : elle utilise OpenOrbis v0.5.4 et LLVM/Clang 18, la version de l’archive verrouillée dans `ci/toolchain.lock.json`. Ce sont deux couples SDK/compilateur vérifiés séparément, pas une promesse de binaires identiques. Clang 23 n’apporte pas de changement nécessaire au PRX dans le build CI; passer la CI à 23 demanderait de changer aussi l’archive OpenOrbis et de revalider la combinaison.
 
 Pour faire évoluer l’environnement CI, mettre à jour le tag et le SHA-256 OpenOrbis dans le verrou, puis vérifier un build complet. Le commit du GoldHEN Plugin SDK est également mis à jour explicitement. Les changements de versions de GitHub Actions sont proposés par Dependabot.
 
