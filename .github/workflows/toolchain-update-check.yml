@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 concurrency:
   group: toolchain-update-check
@@ -31,7 +32,8 @@ jobs:
           gh api repos/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/latest > "$RUNNER_TEMP/openorbis-release.json"
           gh api repos/GoldHEN/GoldHEN_Plugins_SDK/commits/main > "$RUNNER_TEMP/goldhen-commit.json"
 
-      - name: Report available updates
+      - name: Compare toolchains with the lock
+        id: compare
         shell: bash
         run: |
           python3 - <<'PY'
@@ -73,25 +75,62 @@ jobs:
               if lock.get(key) != value
           }
           summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
+          body = Path(os.environ["RUNNER_TEMP"], "toolchain-update-issue.md")
+
           if changed:
               lines = [
-                  "## 🔄 Toolchain update available",
+                  "## 🔄 Mise à jour amont disponible",
                   "",
-                  "Upstream pins differ from <code>ci/toolchain.lock.json</code>. Review the versions, update the lock, and let the PRX CI compile the candidate.",
+                  "Le contrôle quotidien a trouvé des pins différents de **ci/toolchain.lock.json**. Vérifier ces versions, les mettre à jour dans une PR et laisser la CI compiler le candidat.",
                   "",
-                  "| Pin | Current | Upstream |",
+                  "| Pin | Verrou actuel | Amont |",
                   "|---|---|---|",
               ]
               lines.extend(
                   f"| <code>{key}</code> | <code>{old}</code> | <code>{new}</code> |"
                   for key, (old, new) in changed.items()
               )
-              summary.write_text("\n".join(lines) + "\n")
-              print("Upstream toolchain updates are available; see the job summary.")
+              body.write_text("\n".join(lines) + "\n")
+              summary.write_text(
+                  "## 🔄 Toolchain update available\n\n"
+                  + "\n".join(lines[3:])
+                  + "\n"
+              )
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                  output.write("changed=true\n")
+              print("Upstream toolchain updates are available.")
           else:
               summary.write_text(
                   "## ✅ Toolchain pins current\n\n"
                   "The OpenOrbis release, archive digest, and GoldHEN Plugin SDK commit match the lock.\n"
               )
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                  output.write("changed=false\n")
               print("All pinned toolchains match upstream.")
           PY
+
+      - name: Create or refresh the update issue
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          issue_number="$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" --jq '[.[] | select(.pull_request == null and (.title | startswith("[Toolchain] Update available"))) | .number] | first // empty')"
+          if [[ -n "$issue_number" ]]; then
+            gh issue edit "$issue_number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/toolchain-update-issue.md"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "[Toolchain] Update available" --body-file "$RUNNER_TEMP/toolchain-update-issue.md"
+          fi
+
+      - name: Close the update issue when pins are current
+        if: steps.compare.outputs.changed == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          issue_number="$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" --jq '[.[] | select(.pull_request == null and (.title | startswith("[Toolchain] Update available"))) | .number] | first // empty')"
+          if [[ -n "$issue_number" ]]; then
+            gh issue close "$issue_number" --repo "$GITHUB_REPOSITORY" --comment "Les pins OpenOrbis et GoldHEN correspondent à nouveau à l’amont. Fermeture automatique du suivi."
+          fi
