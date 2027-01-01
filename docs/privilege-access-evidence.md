@@ -139,6 +139,23 @@ Légende : **✅ observé** sur la PS4 dans le contexte indiqué; **⚪ non test
 | Graphismes | GNM/GNMX, Mesa, Vulkan, Piglet, affichage | Aucun test graphique dans les sondes. | Aucun test graphique dans les sondes. L’élévation ne fournit pas à elle seule une couche OpenGL/Vulkan ou une intégration Kodi. |
 | Média / stockage | DB SQLite, cache, jaquettes, sous-titres | Non testés dans Kodi. | La visibilité de `app.db` système ne prouve pas les droits de stockage de Kodi. DB/cache Kodi et persistance sont à valider dans le profil Kodi. |
 
+### Utilisation pratique des capacités observées
+
+Les exemples ci-dessous décrivent les opérations déjà mesurées. Ils indiquent ce qu’un port Kodi/VLC peut tenter, sans étendre les résultats au-delà de la PS4 et du firmware testés.
+
+| Besoin | Opération de départ | Ce que le résultat permet de conclure |
+|---|---|---|
+| Parcourir une clé USB | Énumérer `/mnt/usb0`, `/mnt/usb1`, etc. avec `opendir/readdir`, puis ouvrir les médias avec `open(O_RDONLY)` et lire normalement. Traiter `ENOENT`, `EACCES` et le retrait du volume. | Avec PRX, `/mnt/usb0` et le fichier témoin sont visibles et lisibles. Détection à chaud, écriture, tous les formats de volume et les autres ports ne sont pas qualifiés. |
+| Lire la température | Ouvrir `/dev/sbi` en lecture seule puis appeler `ioctl(fd, 0x4004A501, &int_celsius)`; pour SoC, passer une paire d’entiers `{sensor_id, temperature}` à `0xC008A502`, IDs 0–15. Vérifier le retour ioctl avant d’utiliser la valeur. | Les deux IOCTL ont rendu des températures avec le PRX; `/dev/sbi` est absent sans PRX. Les symboles `sceKernelGet*Temperature` n’ont pas été résolus et ne sont donc pas la méthode validée ici. |
+| Écouter sur TCP/80 | Créer un socket TCP IPv4, faire `bind()` sur le port 80 et traiter le code retour/`errno`; fermer le socket après ce test. | Le bind a réussi avec PRX et échoué `EACCES` sans PRX. Le port peut déjà être occupé (`EADDRINUSE`); ce résultat ne valide pas à lui seul un serveur HTTP complet. |
+| Recevoir mDNS | Créer un socket UDP, activer `SO_REUSEADDR` et `SO_REUSEPORT`, binder UDP/5353, rejoindre `224.0.0.251`, puis envoyer/recevoir et parser DNS-SD. | Le bind/join a réussi avec PRX, mais la sonde passive n’a reçu aucun datagramme en 250 ms. Cela ne valide pas encore la découverte; la prochaine sonde doit émettre une requête DNS-SD et compter les réponses. |
+| Lire un disque optique | Ouvrir `/dev/cd0` en lecture seule, lire des blocs de 2048 octets et vérifier les signatures de volume aux secteurs concernés. | Une lecture de bloc a réussi avec PRX. Le support présent, la table de fichiers, les DVD vidéo, menus, chiffrement et décodage ne sont pas validés. |
+| Utiliser Bluetooth | À ce stade, seulement vérifier l’existence et l’ouverture de `/dev/bt` et `/dev/wlanbt`; utiliser les API `sceBluetooth*` uniquement après validation d’un import déclaré et de son ABI. | `/dev/bt` s’ouvre dans les deux modes; `/dev/wlanbt` seulement avec PRX. Aucun scan, appairage, HID ou chargement dynamique de module n’est validé. |
+| Lire un fichier système | Ouvrir explicitement en `O_RDONLY`, lire le minimum nécessaire et ne jamais confondre visibilité avec permission d’écriture. | Un octet de `app.db` a été lu avec PRX; cela ne qualifie ni la structure SQLite, ni les autorisations sur les autres bases. |
+| Accéder à un descripteur déjà ouvert | Employer `fstat(fd, ...)` après un `open()` réussi; utiliser `lstat(path, ...)` si l’on veut examiner le lien lui-même sans le suivre. Toujours journaliser retour et errno. | `fstat` réussit sur les descripteurs ouverts dans les deux modes. `lstat` a rendu `EPERM` dans le namespace du témoin et a fonctionné sur les chemins visibles avec PRX. |
+
+Pour Kodi/VLC, ces résultats sont des primitives système : le code d’intégration doit encore gérer l’énumération des volumes, les formats média, le cycle de vie des sockets, le retrait de périphérique et les erreurs. Aucun privilège testé ne remplace un backend de lecture, un pilote ou une API Orbis adaptée.
+
 ### Rectifications à retenir
 
 - **Vidéo et audio :** cette sonde n’appelle ni `libSceVideodec2` ni `libSceAjm`. Une sonde de privilèges ne mesure pas l’accélération vidéo/audio. Ne pas attribuer le décodage vidéo à AJM; les capacités exactes doivent être vérifiées dans les intégrations Orbis du projet.
