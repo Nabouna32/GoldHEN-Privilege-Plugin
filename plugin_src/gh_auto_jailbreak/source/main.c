@@ -11,7 +11,7 @@
 
 #define PLUGIN_NAME "gh_auto_jailbreak"
 attr_public const char *g_pluginName = PLUGIN_NAME;
-attr_public const char *g_pluginDesc = "Experimental per-process GoldHEN jailbreak probe.";
+attr_public const char *g_pluginDesc = "GoldHEN sandbox escape for selected applications.";
 attr_public const char *g_pluginAuth = "Nabouna32";
 attr_public uint32_t g_pluginVersion = 0x00000100;
 static struct jailbreak_backup g_backup;

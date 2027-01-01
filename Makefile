@@ -1,6 +1,6 @@
 .PHONY: all probes plugin
 
-all: probes
+all: plugin
 
 probes:
 	bash ./scripts/build-probes.sh
