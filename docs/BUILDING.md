@@ -53,9 +53,7 @@ Les PR docs-only et les changements limités aux sondes démarrent le job pour f
 
 ### 🧪 Version de la CI
 
-La CI utilise OpenOrbis v0.5.4 et LLVM/Clang 18, avec les versions fixées dans [`ci/toolchain.lock.json`](../ci/toolchain.lock.json) pour reproduire le build.
-
-Pour faire évoluer l’environnement CI, mettre à jour le tag et le SHA-256 OpenOrbis dans le verrou, puis vérifier un build complet. Le commit du GoldHEN Plugin SDK est également mis à jour explicitement. Les changements de versions de GitHub Actions sont proposés par Dependabot.
+La CI utilise OpenOrbis v0.5.4 et LLVM/Clang 18, avec les versions fixées dans [`ci/toolchain.lock.json`](../ci/toolchain.lock.json) pour reproduire le build. Ce choix correspond à l’unique archive publiée pour OpenOrbis v0.5.4, [`toolchain-llvm-18.tar.gz`](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/tag/v0.5.4); le pipeline amont documente une construction jusqu’à LLVM 18. Clang 23 n’est pas établi comme incompatible, mais il n’est pas validé avec ce sysroot dans ce dépôt. Passer la CI à 23 demanderait de vérifier le build et l’artefact avec une toolchain OpenOrbis correspondante avant de changer le verrou.
 
 ## 📦 Télécharger l’artefact
 
@@ -65,14 +63,6 @@ Pour faire évoluer l’environnement CI, mettre à jour le tag et le SHA-256 Op
 4. Vérifier la somme SHA-256 affichée dans les logs de l’étape **Record PRX checksum**.
 
 Les artefacts Actions expirent après 30 jours. Pour une distribution durable, publier une GitHub Release avec une version et des notes après validation du build et du test console. La CI ne publie pas automatiquement une release.
-
-## 🕒 Mises à jour automatiques
-
-Dependabot contrôle chaque jour les références GitHub Actions à **03:00 Europe/Paris** et regroupe les mises à jour en une PR. Un workflow planifié à la même heure compare aussi le dernier release OpenOrbis (y compris le digest de l’archive) et le commit de la branche principale du GoldHEN Plugin SDK avec le verrou local. En cas d’écart, il ouvre ou actualise une issue unique **[Toolchain] Update available**. Quand les pins correspondent à nouveau à l’amont, il ferme cette issue. Les logs Actions ne sont donc pas nécessaires pour voir qu’une mise à jour attend une revue.
-
-Le contrôle amont ne modifie pas <code>main</code> et ne crée pas de PR automatique : l’issue sert de rappel durable. Après vérification d’un nouvel export ou commit, actualiser <code>ci/toolchain.lock.json</code> dans une PR ; la CI PRX compile alors le candidat. Cette étape de revue évite qu’un changement SDK soit promu sans build réussi.
-
-Le dépôt n’a pas de dépendances npm, Python ou Go déclarées localement. Les versions des toolchains téléchargées par la CI sont donc verrouillées dans le fichier JSON et révisées explicitement. Les heures planifiées suivent l’heure d’été/hiver ; GitHub peut retarder un workflow en période de charge.
 
 ## ✅ Avant de fusionner un changement de build
 
