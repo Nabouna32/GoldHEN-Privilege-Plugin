@@ -1,34 +1,59 @@
-# Catalogue des capacités système avec et sans PRX GoldHEN
+# 🔎 Catalogue des accès avec et sans le plugin
 
-## Portée et lecture des statuts
+Ce catalogue sépare les différences observées sur console des capacités encore à vérifier. Il décrit des résultats et points d’entrée de code, pas une promesse générale de privilèges.
 
-Comparaison réalisée sur la PS4 de test en Orbis 11.00 avec deux PKG identiques : `GHPR00001` sans PRX et `GHPR00002` avec `gh_auto_jailbreak.prx` chargé par Title ID. Le PRX appelle `sys_sdk_jailbreak` (GoldHEN, syscall 500 / commande 2); aucun `libjbc` n’est utilisé. Dans ces essais, l’identité passe de UID/GID 1 à UID/GID 0.
+> [!WARNING]
+> Les accès privilégiés peuvent endommager des données ou perturber le système. Les exemples ci-dessous sont en lecture seule. La sonde ne modifie pas les données système, le ventilateur, un autre processus ou l’alimentation.
 
-Les statuts décrivent uniquement ce qui a été essayé sur cette console :
+## 🧭 Méthode de comparaison
 
-- 🟢 **Différence validée** : l’opération échoue ou le chemin manque sans PRX, et réussit avec PRX.
-- 🟡 **Accès partiel** : le nœud ou le chemin est visible/ouvert, mais la fonction complète n’a pas été testée.
-- ↔ **Pas de différence observée** : testé dans les deux modes avec un résultat comparable; ce n’est pas une capacité réservée au PRX.
-- ⚪ **À tester** : piste citée, sans résultat suffisant pour conclure.
+Comparaison sur une PS4 de test, Orbis 11.00, avec les PKG OFF et ON. Le plugin est configuré par Title ID et appelle l’interface GoldHEN syscall 500, commande 2. Aucun <code>libjbc</code>. Chargement du PRX et changement d’identité confirmés séparément des opérations d’accès.
 
-## Différences validées ou partielles
+~~~mermaid
+flowchart TD
+    A["Même application et opération"] --> B{"PRX chargé pour le Title ID ?"}
+    B -->|"Non · OFF"| C["Exécution sans plugin"]
+    B -->|"Oui · ON"| D["Exécution avec PRX GoldHEN"]
+    C --> E["Comparer retour, errno ou données lues"]
+    D --> E
+    E --> F{"Différence reproduite ?"}
+    F -->|"Oui"| G["Noter résultat et limite"]
+    F -->|"Non ou incomplet"| H["Ne pas conclure à un privilège"]
+~~~
 
-| Ressource | Sans PRX | Avec PRX | Comment l’utiliser / limite | État |
-|---|---|---|---|---|
-| Identité du processus | UID/EUID/GID/EGID `1/1/1/1` | `0/0/0/0` | Lire avec `getuid()`, `geteuid()`, `getgid()`, `getegid()`. Cela confirme l’identité du processus; cela ne garantit pas chaque opération noyau. | 🟢 |
-| Clé USB montée | `/mnt/usb0` absent (`ENOENT`); le fichier témoin n’est pas ouvrable | `/mnt/usb0` visible; lecture de 63 octets du témoin réussie | Parcourir avec `opendir()`/`readdir()`, puis ouvrir les médias avec `open(path, O_RDONLY)` et lire avec `read()`. Écriture, démontage/retrait à chaud et tous les formats de volume ne sont pas validés. | 🟢 |
-| Arborescences système et applications | `/user`, `/user/app`, `/system_data`, `/system`, `/system_ex` absents dans les chemins testés | Ces chemins sont visibles; `/user/app` contient 41 entrées dans le test 01.06 | `stat()`/`opendir()` pour explorer. `/system_data/priv/mms/app.db` a été ouverte en lecture seule et un octet a été lu. Aucune écriture ni lecture des données de toutes les applications n’a été faite. | 🟢 |
-| Températures CPU et SoC | `/dev/sbi` absent; les symboles température recherchés sont introuvables | `/dev/sbi` s’ouvre; les deux IOCTL retournent des valeurs Celsius | Voir l’exemple C ci-dessous. CPU observé à 63 °C; les capteurs SoC testés (IDs 0–15) ont renvoyé 54–63 °C. Les appels symboliques `sceKernelGetCpuTemperature` et `sceKernelGetSocSensorTemperature` n’ont pas été résolus; la méthode validée est l’IOCTL. | 🟢 |
-| TCP port 80 | `bind()` échoue avec `EACCES` | `bind()` réussit | Créer un socket TCP IPv4 et faire `bind()` sur le port 80. Cela valide seulement la réservation de ce port, pas un serveur HTTP complet ni tous les ports inférieurs à 1024. | 🟢 |
-| Réservation mDNS UDP/5353 | Bind direct échoue `EACCES`; bind éphémère, adhésion multicast et envoi de requête réussissent | Bind direct sur UDP/5353 réussit | Créer `AF_INET/SOCK_DGRAM`, activer `SO_REUSEADDR` et `SO_REUSEPORT`, binder `0.0.0.0:5353`, puis rejoindre `224.0.0.251` avec `IP_ADD_MEMBERSHIP`. Une réponse DNS valide a été reçue dans les deux modes : la différence établie est le bind direct, pas la découverte mDNS elle-même. | 🟢 |
-| Lecteur optique brut | `/dev/cd0` absent (`ENOENT`) | Lecture de blocs de 2048 octets réussie; ancre UDF valide au LBA 256, chaîne VDS lue au LBA 32 | `open("/dev/cd0", O_RDONLY)` puis `pread(fd, buf, 2048, lba * 2048)`. La sonde a trouvé les descripteurs UDF attendus; elle n’a pas validé la lecture d’un film, d’un menu DVD ou d’un Blu-ray. | 🟢 |
-| `/dev/icc_fan` | Nœud absent | `stat`, `access` et ouverture réussissent | Seule l’ouverture a été essayée. Aucun IOCTL de ventilateur ni changement de seuil n’a été effectué. | 🟡 |
-| `/dev/wlanbt` | Nœud absent | Nœud visible et ouverture réussie | Cela ne valide ni Bluetooth fonctionnel, ni appairage, ni HID. `/dev/bt` et le nom `/dev/ugen0.2` ont été observés dans les deux modes; pas de différence établie pour eux. | 🟡 |
-| `/dev/da0` | Nœud absent | `stat`/ouverture en lecture seule réussissent | Aucun secteur n’a été lu. `/dev/ada0` reste absent. Ne pas conclure à l’accès aux partitions internes, à la NOR ou à la NVS. | 🟡 |
+### 🏷️ Légende
 
-### Exemple mesuré : lecture des températures via `/dev/sbi`
+| Statut | Sens |
+|---|---|
+| 🟢 | Échec ou chemin absent en OFF, succès en ON |
+| 🟡 | Nœud ou chemin accessible en ON, fonction complète à tester |
+| ⚪ | Piste proposée sans preuve suffisante |
 
-```c
+## 🟢 Différences mesurées
+
+| Ressource | OFF | ON | Point d’entrée et limite |
+|---|---|---|---|
+| Identité | UID/EUID/GID/EGID <code>1/1/1/1</code> | <code>0/0/0/0</code> | <code>getuid()</code>, <code>geteuid()</code>, <code>getgid()</code>, <code>getegid()</code>. UID 0 ne garantit pas chaque accès noyau. |
+| Clé USB montée | <code>/mnt/usb0</code> absent (<code>ENOENT</code>) | Chemin visible ; 63 octets lus | Explorer avec <code>opendir()</code>/<code>readdir()</code>, ouvrir en lecture avec <code>open(O_RDONLY)</code>. Écriture et retrait à chaud non testés. |
+| Arborescences système | <code>/user</code>, <code>/user/app</code>, <code>/system_data</code>, <code>/system</code>, <code>/system_ex</code> absents dans les chemins sondés | Chemins visibles ; 41 entrées sous <code>/user/app</code> | <code>stat()</code>/<code>opendir()</code>. <code>/system_data/priv/mms/app.db</code> ouverte en lecture seule, 1 octet lu. Pas d’écriture ni d’inspection complète. |
+| Température CPU/SoC | <code>/dev/sbi</code> absent | Nœud ouvert ; IOCTL CPU et SoC renvoient des valeurs | CPU observé à 63 °C ; capteurs SoC 0–15 : 54–63 °C sur cette console. Les symboles <code>sceKernelGetCpuTemperature</code> et <code>sceKernelGetSocSensorTemperature</code> n’ont pas été résolus : la méthode validée est l’IOCTL. |
+| TCP/80 | <code>bind()</code> retourne <code>EACCES</code> | <code>bind()</code> réussit | Socket TCP IPv4 et bind port 80. Cela ne valide pas tous les ports bas ni un serveur complet. |
+| Bind mDNS UDP/5353 | Bind direct <code>EACCES</code> ; port éphémère, multicast et requête fonctionnent | Bind direct sur <code>0.0.0.0:5353</code> réussi | <code>AF_INET/SOCK_DGRAM</code>, <code>SO_REUSEADDR</code>, <code>SO_REUSEPORT</code>, puis <code>IP_ADD_MEMBERSHIP</code> à <code>224.0.0.251</code>. Une réponse DNS valide est arrivée dans les deux modes : la différence établie est le bind direct. |
+| Lecteur optique brut | <code>/dev/cd0</code> absent (<code>ENOENT</code>) | Blocs de 2048 octets lus ; ancre UDF valide au LBA 256, descripteurs au LBA 32 | <code>open("/dev/cd0", O_RDONLY)</code>, puis <code>pread(fd, buf, 2048, lba * 2048)</code>. Ne prouve pas la lecture d’un film, d’un menu DVD ou Blu-ray. |
+
+## 🟡 Nœuds visibles, fonction complète à vérifier
+
+| Ressource | Observation ON | Limite |
+|---|---|---|
+| <code>/dev/icc_fan</code> | <code>stat</code>, <code>access</code> et ouverture réussis ; absent en OFF | Aucun IOCTL ni réglage du ventilateur testé. |
+| <code>/dev/wlanbt</code> | Visible et ouvert ; absent en OFF | Aucun appairage, échange Bluetooth ou HID testé. |
+| <code>/dev/da0</code> | Ouvert en lecture seule ; absent en OFF | Aucun secteur lu. Ne prouve pas l’accès aux partitions internes, NOR ou NVS. |
+
+## 🌡️ Exemple : températures via <code>/dev/sbi</code>
+
+Ces IOCTL ont été mesurés sur la console testée. Vérifier les retours avant d’utiliser les valeurs et revérifier les IDs sur un autre matériel.
+
+~~~c
 #include <fcntl.h>
 #include <stdint.h>
 #include <sys/ioctl.h>
@@ -46,53 +71,42 @@ int fd = open("/dev/sbi", O_RDONLY | O_NONBLOCK);
 if (fd >= 0) {
     int32_t cpu_celsius = -1;
     if (ioctl(fd, SBI_GET_CPU_TEMPERATURE, &cpu_celsius) == 0) {
-        /* cpu_celsius est la valeur renvoyée en degrés Celsius */
+        /* cpu_celsius contient la valeur renvoyée en degrés Celsius. */
     }
 
     soc_temperature_request soc = { .sensor_id = 0, .temperature = -1 };
     if (ioctl(fd, SBI_GET_SOC_TEMPERATURE, &soc) == 0) {
-        /* soc.temperature est la valeur du capteur demandé */
+        /* soc.temperature contient la valeur du capteur demandé. */
     }
     close(fd);
 }
-```
+~~~
 
-Vérifier le retour de `open()` et de chaque `ioctl()` avant d’utiliser les valeurs. Sur la console testée, les IDs 0–15 répondaient; le nombre de capteurs peut changer selon le matériel. Les codes sont également répertoriés dans la [référence IOCTL PS4 Dev Wiki](https://www.psdevwiki.com/ps4/IOCTL).
+Référence complémentaire : [PS4 Dev Wiki — IOCTL](https://www.psdevwiki.com/ps4/IOCTL).
 
-## Essais qui ne montrent pas un gain de privilège
+## 🧪 Pistes restantes à tester
 
-- **SSDP/UPnP UDP 1900 :** bind, adhésion multicast et réponses HTTP 200 observés dans les deux modes. Les compteurs 18 OFF / 20 ON viennent d’un seul essai; ils ne démontrent pas un droit supplémentaire.
-- **Socket raw ICMP :** création réussie dans les deux modes; aucun paquet ICMP envoyé.
-- **`getifaddrs()` :** retourne `EOPNOTSUPP` dans les deux modes.
-- **`/dev/bt` et liste de `/dev/ugen0.2` :** présents dans les deux modes; aucun contrôle HID testé.
-- **Transition mémoire RW vers RX :** `mprotect(PROT_EXEC)` a réussi dans le test sans PRX; aucun buffer généré n’a été exécuté. Le JIT n’est donc pas une différence démontrée.
-- **`kern.ostype`, `kern.osrelease`, `hw.ncpu` :** lecture disponible dans les deux modes; retirée du catalogue des différences.
+Ces capacités sont des pistes, pas des résultats. Comparer la même opération en OFF et ON. Privilégier la lecture seule et ne pas traiter UID 0 comme une preuve suffisante.
 
-## Pistes conservées, non déclarées disponibles
-
-Ces idées viennent des propositions de test précédentes. Elles restent ⚪ tant qu’un appel précis n’a pas été essayé dans les deux modes.
-
-| Domaine | Piste | Prochain test sûr / limite à respecter |
+| Domaine | Questions à vérifier | Approche prudente |
 |---|---|---|
-| Stockage | Écriture USB, `/user/data`, quotas, toutes les données d’apps, sauvegardes et trophées | Écriture avec canari neuf seulement si nécessaire; aucune donnée existante à remplacer. La lecture de `/user/app` et d’un octet de `app.db` ne prouve pas l’accès complet aux comptes ou applications. |
-| Montages | PFS, `/mnt/sandbox/pfsmnt`, UFS/exFAT, ISO, SMB/NFS montés par le noyau, remount `/system` en R/W | D’abord inspection en lecture seule (`stat`, `statfs`, lecture d’un média connu). Aucun remount ou montage système n’a été validé. |
-| Disques et sécurité | Lecture de secteurs `/dev/da0`, `/dev/ada0`, Blu-ray/DVD complet, NOR, NVS, `/dev/sflash*`, SAMU/PFS | `/dev/da0` a seulement été ouvert en lecture seule. Pas de lecture de partitions sensibles, pas de clés et aucune écriture de flash/NVS. |
-| Ventilateur et ICC | IOCTL `/dev/icc_fan`, `/dev/icc`, LED, buzzer, veille, alimentation et extinction | Le nœud `/dev/icc` était absent; le ventilateur a seulement été ouvert. Aucun IOCTL mutateur ou commande d’alimentation à exécuter dans une sonde automatique. |
-| USB, Bluetooth, HDMI | `/dev/ugen*`, `/dev/uhid*`, manettes tierces, IR, CEC, pairing et HID Bluetooth | Les noms listés ne prouvent pas l’ouverture ni le fonctionnement. Tester d’abord une lecture non mutatrice d’un nœud précis; aucun pairing, rapport HID ou commande CEC n’a été fait. |
-| Réseau | Autres ports bas, DNS externe/personnalisé, interfaces/routes, sockets POSIX vs `libSceNet`, raw ICMP/Wake-on-LAN, tun/tap/VPN, SMB/NFS applicatif | Seul TCP/80 montre un refus OFF/acceptation ON. SSDP marche dans les deux modes; ICMP n’a pas envoyé de paquet; DNS, WoL, VPN et transferts SMB/NFS ne sont pas validés. |
-| Résolution de symboles | `dlsym`, `sceKernelDlsym`, patch `sys_dynlib_dlsym` | Les symboles de température cités n’ont pas été trouvés; ce résultat ne teste pas le patch de résolution d’autres symboles. Résoudre un export connu séparément du chargement d’un module. |
-| Chargement dynamique | `sceKernelLoadStartModule`, chargement de PRX/addons Kodi, dépendances, ABI et Fake-SELF | Le Plugin Loader GoldHEN charge ce PRX d’amorçage par Title ID. Cela ne prouve pas qu’une application puisse charger un addon PRX téléchargé. `dlopen` non pris en charge par le runtime n’est pas un test de `sceKernelLoadStartModule`. Utiliser un PRX témoin minimal, sans effet de bord. |
-| JIT et processus | Exécution après `mmap`/`mprotect`, `ptrace`, mémoire d’un autre processus, injection | Aucun code JIT exécuté et aucun autre processus ciblé. Si testé, rester dans un processus enfant créé par la sonde; aucune injection dans jeu, Kodi, VLC ou ShellUI. |
-| Noyau et services | `sceAuthId`/`sceCaps`, écriture `sysctl`, syscall >500, `nmount`, priorité/affinité CPU, notifications, installation PKG, lancement d’apps, IPC et veille | Seuls UID/GID sont observés; AuthId/Caps ne sont pas lus. Aucune modification noyau, base de données système, installation silencieuse, IPC ou commande de puissance n’a été validée. |
-| Mémoire et GPU bas niveau | DirectMemory, mémoire contiguë/réservée, mode Neo, `kexec`, MMIO et registres GPU | Aucune allocation spéciale, lecture MMIO, exécution de kernel ou accès mémoire physique n’a été testée. L’UID 0 ne prouve pas l’accès. |
-| Kodi/VLC et multimédia | Python/addons, codecs binaires Orbis, `libSceVideodec2`, `libSceAjm`, GNM/GNMX, Mesa/Vulkan/Piglet, DVD et passthrough audio | À tester dans Kodi/VLC avec un média connu et les logs du backend. Le PRX et UID 0 ne prouvent pas l’accélération vidéo/audio, la compatibilité des addons ni le rendu graphique. |
+| Stockage/montages | Écriture USB, <code>/user/data</code>, quotas, sauvegardes, trophées, PFS, <code>/mnt/sandbox/pfsmnt</code>, UFS/exFAT, montages SMB/NFS | Commencer par <code>stat</code>, <code>statfs</code> et lecture seule. Canari neuf seulement si un test d’écriture est nécessaire. |
+| Disques/médias | Lecture complète DVD/Blu-ray, secteurs de <code>/dev/da0</code>/<code>/dev/ada0</code>, partitions, NOR/NVS, <code>/dev/sflash*</code> | Lecture seule ; ne jamais écrire dans une partition ou mémoire flash pour une sonde. |
+| Fan/ICC/LED/alimentation | IOCTL <code>/dev/icc_fan</code>/<code>/dev/icc</code>, seuil, LED, buzzer, veille, redémarrage, extinction | Inventorier d’abord. Pas de commandes mutatrices ou d’alimentation depuis une sonde automatique. |
+| Réseau | Ports bas, multicast, SSDP, DNS, interfaces/routes, POSIX vs <code>libSceNet</code>, raw ICMP, WoL, SMB/NFS, VPN | Mesurer bind, options et échange séparément. Ouvrir un socket ne prouve pas qu’un protocole fonctionne. |
+| Symboles/PRX | <code>dlsym</code>, <code>sceKernelDlsym</code>, patch <code>sys_dynlib_dlsym</code>, <code>sceKernelLoadStartModule</code>, addons Kodi, dépendances, ABI, Fake-SELF | Tester un export connu puis un PRX témoin minimal. Le chargement de ce plugin par GoldHEN ne prouve pas le chargement d’un addon par une app. |
+| Mémoire/processus | JIT, <code>mmap(PROT_EXEC)</code>, <code>mprotect()</code>, <code>ptrace</code>, mémoire et threads d’autres processus | Garder les essais d’exécution dans un processus enfant contrôlé. Pas d’injection dans jeu, Kodi, VLC ou ShellUI. |
+| USB/Bluetooth/HDMI | <code>/dev/ugen*</code>, <code>/dev/uhid*</code>, télécommandes IR, claviers, manettes tierces, HDMI-CEC | La présence d’un nœud ne prouve pas son utilisation. Tester lecture non mutatrice avant une commande. |
+| Kodi/VLC/multimédia | Addons Python et binaires Orbis, <code>libSceVideodec2</code>, <code>libSceAjm</code>, GNM/GNMX, Mesa/Vulkan/Piglet, DVD, passthrough audio | Tester dans l’app avec un média connu et les logs backend. UID 0 ne prouve ni l’accélération ni la compatibilité des addons. |
+| Noyau/services | <code>sceAuthId</code>, capabilities, <code>sysctl</code>, priorités CPU, DB système, IPC, lancement d’apps, notifications | Séparer lecture et modification ; éviter toute écriture système ou manipulation de processus externes. |
 
-## Règle de mise à jour
-
-Ajouter une capacité au tableau « Différences validées ou partielles » uniquement quand une sonde exécute la même opération en OFF et ON et que les résultats montrent une différence. Si les deux modes réussissent, garder au plus une note courte dans « Essais qui ne montrent pas un gain »; ne pas la présenter comme un privilège.
-
-## Références de format et de chargement
+## 📖 Références techniques
 
 - [GoldHEN Plugin SDK](https://github.com/GoldHEN/GoldHEN_Plugins_SDK)
-- [GoldHEN Plugins Repository : installation et configuration par titre](https://github.com/GoldHEN/GoldHEN_Plugins_Repository)
-- [OpenOrbis `create-fself` : `-out` intermédiaire OELF et `-lib` PRX final](https://github.com/OpenOrbis/create-fself)
+- [GoldHEN Plugins Repository — installation par titre](https://github.com/GoldHEN/GoldHEN_Plugins_Repository)
+- [OpenOrbis <code>create-fself</code> — PRX final via <code>-lib</code>](https://github.com/OpenOrbis/create-fself)
+- [PS4 Dev Wiki — IOCTL](https://www.psdevwiki.com/ps4/IOCTL)
+
+## 🔄 Règle de mise à jour
+
+Ajouter une capacité à **Différences mesurées** uniquement si la même opération a été tentée en OFF et ON et que les retours montrent une différence. Garder les idées non testées dans **Pistes restantes**. Ne pas documenter comme capacité un résultat identique entre les modes.

@@ -1,0 +1,97 @@
+name: Check PS4 toolchain updates
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+      timezone: Europe/Paris
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: toolchain-update-check
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Compare pinned toolchains with upstream
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Read current upstream pins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/latest > "$RUNNER_TEMP/openorbis-release.json"
+          gh api repos/GoldHEN/GoldHEN_Plugins_SDK/commits/main > "$RUNNER_TEMP/goldhen-commit.json"
+
+      - name: Report available updates
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          lock = json.loads(Path("ci/toolchain.lock.json").read_text())
+          release = json.loads(
+              Path(os.environ["RUNNER_TEMP"], "openorbis-release.json").read_text()
+          )
+          goldhen = json.loads(
+              Path(os.environ["RUNNER_TEMP"], "goldhen-commit.json").read_text()
+          )
+
+          assets = []
+          for asset in release.get("assets", []):
+              match = re.fullmatch(r"toolchain-llvm-(\d+)\.tar\.gz", asset["name"])
+              digest = asset.get("digest") or ""
+              if match and digest.startswith("sha256:"):
+                  assets.append((int(match.group(1)), asset, digest.removeprefix("sha256:")))
+
+          if not assets:
+              raise SystemExit("Upstream release has no toolchain archive with a SHA-256 digest.")
+
+          llvm_major, asset, digest = max(assets, key=lambda item: item[0])
+          latest = {
+              "openorbis_release": release["tag_name"],
+              "openorbis_asset": asset["name"],
+              "openorbis_sha256": digest,
+              "goldhen_plugins_sdk_commit": goldhen["sha"],
+              "llvm_major": llvm_major,
+          }
+
+          changed = {
+              key: (lock.get(key), value)
+              for key, value in latest.items()
+              if lock.get(key) != value
+          }
+          summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
+          if changed:
+              lines = [
+                  "## 🔄 Toolchain update available",
+                  "",
+                  "Upstream pins differ from <code>ci/toolchain.lock.json</code>. Review the versions, update the lock, and let the PRX CI compile the candidate.",
+                  "",
+                  "| Pin | Current | Upstream |",
+                  "|---|---|---|",
+              ]
+              lines.extend(
+                  f"| <code>{key}</code> | <code>{old}</code> | <code>{new}</code> |"
+                  for key, (old, new) in changed.items()
+              )
+              summary.write_text("\n".join(lines) + "\n")
+              print("Upstream toolchain updates are available; see the job summary.")
+          else:
+              summary.write_text(
+                  "## ✅ Toolchain pins current\n\n"
+                  "The OpenOrbis release, archive digest, and GoldHEN Plugin SDK commit match the lock.\n"
+              )
+              print("All pinned toolchains match upstream.")
+          PY

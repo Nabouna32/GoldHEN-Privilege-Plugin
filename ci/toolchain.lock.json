@@ -1,0 +1,7 @@
+{
+  "openorbis_release": "v0.5.4",
+  "openorbis_asset": "toolchain-llvm-18.tar.gz",
+  "openorbis_sha256": "3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526",
+  "goldhen_plugins_sdk_commit": "bcea3c7ef01dac6d7f9f49ebf9e90fe66d86f5f7",
+  "llvm_major": 18
+}

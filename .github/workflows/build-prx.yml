@@ -1,0 +1,145 @@
+name: GoldHEN PRX CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prx-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build PRX (when plugin inputs change)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check whether plugin inputs changed
+        id: scope
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          CURRENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            echo "plugin_changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            base="$PR_BASE_SHA"
+            head="$PR_HEAD_SHA"
+          else
+            base="$PUSH_BEFORE_SHA"
+            head="$CURRENT_SHA"
+          fi
+
+          if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
+            echo "plugin_changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if git diff --name-only "$base" "$head" |
+            grep -Eq '^(plugin_src/|scripts/build-plugin\.sh$|Makefile$|ci/toolchain\.lock\.json$|\.github/workflows/build-prx\.yml$)'; then
+            echo "plugin_changed=true" >> "$GITHUB_OUTPUT"
+            echo "Plugin inputs changed; the PRX will be built."
+          else
+            echo "plugin_changed=false" >> "$GITHUB_OUTPUT"
+            echo "No plugin inputs changed; skipping the PRX build."
+          fi
+
+      - name: Install the pinned LLVM major
+        if: steps.scope.outputs.plugin_changed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          major="$(python3 -c 'import json; print(json.load(open("ci/toolchain.lock.json"))["llvm_major"])')"
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y "clang-$major" "lld-$major"
+          {
+            echo "CLANG=clang-$major"
+            echo "LD=ld.lld-$major"
+          } >> "$GITHUB_ENV"
+
+      - name: Fetch and verify the OpenOrbis sysroot
+        if: steps.scope.outputs.plugin_changed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          lock=ci/toolchain.lock.json
+          version="$(python3 -c 'import json; print(json.load(open("'"$lock"'"))["openorbis_release"])')"
+          asset="$(python3 -c 'import json; print(json.load(open("'"$lock"'"))["openorbis_asset"])')"
+          expected="$(python3 -c 'import json; print(json.load(open("'"$lock"'"))["openorbis_sha256"])')"
+          archive="$RUNNER_TEMP/$asset"
+          url="https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/$version/$asset"
+
+          curl --fail --location --retry 3 "$url" --output "$archive"
+          echo "$expected  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+
+          sdk="$RUNNER_TEMP/OpenOrbis/PS4Toolchain"
+          test -s "$sdk/link.x"
+          test -d "$sdk/include"
+          test -d "$sdk/lib"
+          test -x "$sdk/bin/linux/create-fself"
+
+          {
+            echo "PS4_KIT_SDK=$sdk"
+            echo "CREATE_FSELF=$sdk/bin/linux/create-fself"
+          } >> "$GITHUB_ENV"
+
+      - name: Fetch the pinned GoldHEN Plugin SDK
+        if: steps.scope.outputs.plugin_changed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          commit="$(python3 -c 'import json; print(json.load(open("ci/toolchain.lock.json"))["goldhen_plugins_sdk_commit"])')"
+          sdk="$RUNNER_TEMP/GoldHEN_Plugins_SDK"
+          git init "$sdk"
+          git -C "$sdk" remote add origin https://github.com/GoldHEN/GoldHEN_Plugins_SDK.git
+          git -C "$sdk" fetch --depth 1 origin "$commit"
+          git -C "$sdk" checkout --detach FETCH_HEAD
+          echo "GOLDHEN_SDK=$sdk" >> "$GITHUB_ENV"
+
+      - name: Check build scripts
+        if: steps.scope.outputs.plugin_changed == 'true'
+        run: |
+          bash -n scripts/build-plugin.sh
+          make -n plugin
+
+      - name: Compile the final GoldHEN PRX
+        if: steps.scope.outputs.plugin_changed == 'true'
+        env:
+          PLUGIN_BUILD_DIR: ${{ runner.temp }}/gh-plugin-build
+          PLUGIN_OUTPUT_DIR: ${{ github.workspace }}/dist/prx
+        run: make plugin
+
+      - name: Record PRX checksum
+        if: steps.scope.outputs.plugin_changed == 'true'
+        run: sha256sum dist/prx/gh_auto_jailbreak.prx
+
+      - name: Upload PRX build artifact
+        if: steps.scope.outputs.plugin_changed == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gh-auto-jailbreak-prx-${{ github.sha }}
+          path: dist/prx/gh_auto_jailbreak.prx
+          if-no-files-found: error
+          retention-days: 30

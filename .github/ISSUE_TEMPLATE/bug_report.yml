@@ -1,0 +1,43 @@
+name: 🐛 Bug report
+description: Signaler un problème reproductible de build ou de chargement
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ne joins pas de sauvegarde, dump mémoire ou information personnelle.
+  - type: input
+    id: version
+    attributes:
+      label: Version du dépôt / commit
+      placeholder: Tag ou SHA Git
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware et modèle PS4
+      placeholder: Orbis 11.00, PS4 Slim, etc.
+    validations:
+      required: false
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes pour reproduire
+      description: Indique le Title ID, le réglage de plugin pertinent et les étapes.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Résultat attendu et résultat observé
+    validations:
+      required: true
+  - type: textarea
+    id: build
+    attributes:
+      label: Informations de compilation
+      description: Version Clang, LLD, create-fself et erreur exacte, si applicable.
+    validations:
+      required: false
