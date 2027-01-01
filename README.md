@@ -4,10 +4,10 @@
 [![Latest release](https://img.shields.io/github/v/release/Nabouna32/GoldHEN-Privilege-Plugin?display_name=tag)](https://github.com/Nabouna32/GoldHEN-Privilege-Plugin/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Plugin GoldHEN expérimental pour PS4. Il s’active uniquement pour les applications explicitement déclarées par Title ID dans la configuration du Plugin Loader.
+Plugin GoldHEN expérimental pour PS4. Pour les applications sélectionnées par Title ID, le PRX demande à GoldHEN de sortir le processus du sandbox. Les accès observés ensuite dépendent de GoldHEN et d’Orbis.
 
 > [!IMPORTANT]
-> Un chargement réussi du plugin ou un UID 0 ne garantit pas l’accès à toutes les ressources de la console. Consulte le catalogue pour les différences réellement mesurées et leurs limites.
+> Le PRX ne fournit pas de fonctions USB, température, réseau ou disque. Le catalogue présente des observations de sondes après la sortie du sandbox; il ne décrit pas des accès ajoutés par le plugin.
 
 ## Installation
 
@@ -26,7 +26,7 @@ N’ajoute que les Title ID concernés. Sans entrée pour une application, le pl
 
 ## Résultats et documentation
 
-Les sondes ont été exécutées sur une PS4 sous Orbis 11.00. Elles montrent notamment une différence d’identité et de bind UDP 5353 entre OFF et ON. SSDP répond dans les deux modes. Ces observations ne démontrent pas que toutes les fonctions système sont disponibles.
+Le catalogue compare des sondes avec et sans le PRX sur une PS4 sous Orbis 11.00. Il consigne les accès observés après l’intervention de GoldHEN, avec leurs limites. Une mise à jour du plugin ne crée pas de nouveaux types d’accès Orbis.
 
 - [Catalogue des résultats mesurés et des limites](docs/privilege-access-evidence.md)
 - [Compilation et récupération du PRX](docs/BUILDING.md)
