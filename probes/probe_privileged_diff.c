@@ -13,6 +13,9 @@
 #ifndef PROBE_BUILD_ID
 #define PROBE_BUILD_ID "unknown"
 #endif
+#ifndef PROBE_TREE_STATE
+#define PROBE_TREE_STATE "unknown"
+#endif
 #ifndef PROBE_MODULE_PATH
 #error "PROBE_MODULE_PATH must name the packaged witness module"
 #endif
@@ -88,8 +91,9 @@ static void copy_report_to_stdout(FILE *out)
 int main(void)
 {
     char actual_path[256]; FILE *out = open_report(actual_path, sizeof(actual_path));
-    fprintf(out, "probe=%s version=01.07 build=%s\nuid=%u euid=%u gid=%u egid=%u pid=%d\nreport_path=%s\n",
-            PROBE_NAME, PROBE_BUILD_ID, (unsigned)getuid(), (unsigned)geteuid(),
+    fprintf(out, "probe=%s version=01.07 build=%s tree=%s\nuid=%u euid=%u gid=%u egid=%u pid=%d\nreport_path=%s\n",
+            PROBE_NAME, PROBE_BUILD_ID, PROBE_TREE_STATE,
+            (unsigned)getuid(), (unsigned)geteuid(),
             (unsigned)getgid(), (unsigned)getegid(), (int)getpid(), actual_path);
     test_bind(out, SOCK_STREAM, "tcp", 53); test_bind(out, SOCK_DGRAM, "udp", 53);
     test_bind(out, SOCK_STREAM, "tcp", 443); test_bind(out, SOCK_DGRAM, "udp", 443);
