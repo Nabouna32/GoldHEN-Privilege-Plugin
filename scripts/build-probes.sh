@@ -82,8 +82,15 @@ build_one() {
     local fallback_report="$6"
     local variant="$BUILD_DIR/sdk-runtime"
     local stage="$BUILD_DIR/stage/$mode"
-    local build_id
-    build_id="$(git -C "$ROOT_DIR" rev-parse --short=12 HEAD 2>/dev/null || printf unknown)"
+    local build_id=unknown
+    local build_state=unknown
+    if git -C "$ROOT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+        build_id="$(git -C "$ROOT_DIR" rev-parse --short=12 HEAD)"
+        build_state=clean
+        if [[ -n "$(git -C "$ROOT_DIR" status --porcelain=v1 --untracked-files=all -- Makefile assets probes scripts/build-probes.sh)" ]]; then
+            build_state=dirty
+        fi
+    fi
     local elf="$BUILD_DIR/$mode/probe.elf"
     local package="$OUTPUT_DIR/packages/IV0000-${title_id}_00-${label}.pkg"
 
@@ -92,6 +99,7 @@ build_one() {
     "$variant/bin/ps4-kit-cc" \
         "-DPROBE_NAME=\"goldhen_privilege_$mode\"" \
         "-DPROBE_BUILD_ID=\"$build_id\"" \
+        "-DPROBE_TREE_STATE=\"$build_state\"" \
         "-DPROBE_MODULE_PATH=\"/app0/sce_module/gh_probe_witness.prx\"" \
         "-DPROBE_REPORT_PATH=\"$report\"" \
         "-DPROBE_FALLBACK_REPORT_PATH=\"$fallback_report\"" \
