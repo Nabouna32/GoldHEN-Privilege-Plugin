@@ -87,7 +87,7 @@ build_one() {
     if git -C "$ROOT_DIR" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
         build_id="$(git -C "$ROOT_DIR" rev-parse --short=12 HEAD)"
         build_state=clean
-        if [[ -n "$(git -C "$ROOT_DIR" status --porcelain=v1 --untracked-files=all -- plugin_src probes scripts/build-probes.sh)" ]]; then
+        if [[ -n "$(git -C "$ROOT_DIR" status --porcelain=v1 --untracked-files=all -- Makefile assets probes scripts/build-probes.sh)" ]]; then
             build_state=dirty
         fi
     fi
