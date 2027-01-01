@@ -1,13 +1,13 @@
-# 🔎 Tests comparatifs des accès Orbis après sortie du sandbox
+# 🔎 Accès testés avec les privilèges GoldHEN
 
-Ce document rassemble des observations faites par les sondes OFF et ON. Le PRX demande à GoldHEN de sortir du sandbox le processus ciblé; il ne contient pas de fonctions dédiées à l’USB, aux températures, au réseau ou aux disques. Les ressources visibles après cette étape relèvent du comportement de GoldHEN et d’Orbis. Une mise à jour du PRX ne crée pas de nouveaux types d’accès.
+Le PRX sort du sandbox le processus ciblé et lui applique les privilèges GoldHEN. Ce catalogue rassemble les essais réalisés ensuite avec les sondes OFF et ON pour relever les accès concrets disponibles sur Orbis.
 
 > [!WARNING]
 > Les accès privilégiés peuvent endommager des données ou perturber le système. Les exemples ci-dessous sont en lecture seule. La sonde ne modifie pas les données système, le ventilateur, un autre processus ou l’alimentation.
 
 ## 🧭 Méthode de comparaison
 
-Comparaison sur une PS4 de test, Orbis 11.00, avec les sondes OFF (sans entrée de plugin) et ON (PRX chargé pour le Title ID). Le PRX utilise l’interface GoldHEN syscall 500, commande 2. Aucun <code>libjbc</code>. Le chargement du PRX, l’identité du processus et chaque opération d’accès sont vérifiés séparément. Les mesures ci-dessous décrivent les sondes; elles ne sont pas des fonctionnalités ajoutées par une version du PRX.
+Comparaison sur une PS4 de test sous Orbis 11.00 : sonde OFF sans entrée de plugin, puis sonde ON avec le PRX chargé pour son Title ID. Le PRX appelle GoldHEN syscall 500, commande 2. Les sondes vérifient séparément le chargement, l’identité du processus et chaque accès.
 
 ~~~mermaid
 flowchart TD
