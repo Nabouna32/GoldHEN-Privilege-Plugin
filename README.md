@@ -19,7 +19,7 @@ Cette configuration donne les privilèges à Kodi et VLC au démarrage via GoldH
 
 ## Mesures de la sonde
 
-La sonde consigne UID/GID, `stat/lstat`, `fstat` sur des descripteurs ouverts, l’accès à une base système en lecture d’un octet, l’ouverture/lecture d’un bloc de 2048 octets du lecteur optique sans journaliser son contenu, les nœuds `/dev/bt`, `/dev/wlanbt`, `ugen*` et `uhid*`, et la résolution de quelques symboles Bluetooth sans les appeler. Elle teste aussi TCP/80, mDNS/SSDP avec et sans `SO_REUSEPORT`, et attend 250 ms de réception si le socket mDNS peut être lié. Aucun paquet n’est envoyé.
+Les tests 01.04 ont mesuré `stat/lstat/fstat`, l’accès USB et à `app.db`, un bloc brut de `/dev/cd0`, les nœuds Bluetooth/USB et le partage mDNS de 5353. Les résultats détaillés sont dans la [matrice de preuves](docs/privilege-access-evidence.md). Le prochain passage se concentrera sur les requêtes mDNS/SSDP réelles, les API NetCtl, et l’identification ISO/UDF du média optique.
 
 Pour la température, elle essaie les symboles libkernel puis les IOCTL documentés de `/dev/sbi` : CPU `0x4004A501` et SoC `0xC008A502` (IDs 0 à 15, borne de sécurité). Elle n’envoie aucune commande de ventilateur/ICC, n’écrit aucun fichier système, ne lit aucun contenu de disque dans les logs, et n’exécute pas de code généré.
 
@@ -28,6 +28,7 @@ Pour la température, elle essaie les symboles libkernel puis les IOCTL document
 - 🟢 Les sondes 01.04 sont compilées avec l’export runtime PS4-Kit actuel et passent `pkg_validate`.
 - 🟢 Les PKG 01.04 ont été transférés dans `/data/pkg`, puis relus et vérifiés par SHA-256.
 - 🟢 `plugins.ini` cible GHPR00002/Kodi/VLC; GHPR00001 reste le témoin sans PRX.
-- 🟢 Les rapports 01.02 confirment UID 1 sans PRX et UID 0 avec PRX, avec accès USB et lecture de température seulement en mode PRX pour les appels testés.
-- ⚪ Les tests élargis 01.04 (`lstat/fstat`, lecture optique, nœuds Bluetooth/USB et `SO_REUSEPORT`) attendent leur lancement sur la PS4.
-- ⚪ Les sockets raw ICMP et la transition RW→RX réussissent déjà dans les deux modes; ils ne distinguent pas l’élévation dans ce test.
+- 🟢 Rapports 01.02 et 01.04 récupérés. `lstat()` renvoie EPERM sans PRX; avec PRX, `/dev/cd0` permet une lecture brute de 2048 octets et `/system_data/priv/mms/app.db` une lecture d’un octet.
+- 🟢 `/dev/bt` s’ouvre dans les deux modes; `/dev/wlanbt` et `/dev/ugen0.2` sont visibles uniquement avec PRX. Le chargement dynamique `dlopen` n’est pas pris en charge dans ce runtime.
+- 🟢 `SO_REUSEPORT` permet au mode PRX de se lier à UDP/5353; aucune réponse mDNS n’est arrivée pendant 250 ms.
+- ⚪ Les requêtes DNS-SD/SSDP réelles, NetCtl et les signatures ISO/UDF attendent la prochaine sonde.

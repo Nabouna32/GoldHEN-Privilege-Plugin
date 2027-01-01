@@ -64,23 +64,45 @@ Les deux nouveaux PKG ont été lancés et leurs rapports récupérés par FTP d
 
 Le contraste UID, chemins, témoin USB, `/dev/sbi`, lectures de température et bind TCP/80 confirme l’effet du PRX pour ces opérations testées. La sonde ne prouve pas l’accès universel à tous les sous-systèmes. Le bind mDNS `EADDRINUSE` avec PRX est ambigu car un service occupe déjà le port; l’adhésion multicast renvoyant 0 ne prouve pas à elle seule une découverte fonctionnelle. Les sockets raw ICMP et la transition RW→RX réussissent dans les deux modes. Les symboles de température restent introuvables dans les deux modes; c’est l’IOCTL `/dev/sbi` qui fournit ici les valeurs. Aucun paquet réseau n’a été envoyé et aucun code JIT exécuté.
 
-### Nouvelle matrice de tests 01.04 (en attente de lancement)
+### Résultats réels des sondes 01.04
 
-Les deux nouveaux PKG 01.04 ont été reconstruits à partir du même export runtime PS4-Kit, validés par `pkg_validate` et transférés. Ils utilisent des noms de rapports distincts afin de conserver les preuves 01.02 :
+Les rapports ont été récupérés depuis `/data` après lancement des deux PKG :
 
-| PKG sur la console | Rapport attendu | SHA-256 |
+- [GHPR00001 sans PRX](evidence/2027-01-01-privileges-off-v104.log)
+- [GHPR00002 avec PRX](evidence/2027-01-01-privileges-on-v104.log)
+
+| Vérification | GHPR00001 sans PRX | GHPR00002 avec PRX |
 |---|---|---|
-| `GHPR00001-privileges-off-01.04.pkg` | `/data/gh_probe_privileges_off_v104.txt` ou `/savedata0/gh_probe_privileges_off_v104.txt` | `ada04a7ead8be7cb998e19ff1a972225f95a96c8d5b0a49cff3dfb8a9bb1dfcd` |
-| `GHPR00002-privileges-on-01.04.pkg` | `/data/gh_probe_privileges_on_v104.txt` ou `/savedata0/gh_probe_privileges_on_v104.txt` | `4b1a1db6a7c176183e9d79ec663c9884668d2713bca715027098a2c4c215fdaf` |
+| UID/EUID/GID/EGID | `1/1/1/1` | `0/0/0/0` |
+| `lstat()` | `EPERM` sur tous les chemins demandés, y compris `/app0`, `/data` et `/dev` | `0` sur les chemins visibles; `ENOENT` sur `/app0` et `/savedata0` dans cet espace de noms |
+| `fstat()` | Réussit sur le descripteur ouvert de `/dev/bt` | Réussit sur les périphériques ouverts, le témoin USB et `app.db` |
+| USB | `/mnt/usb0` absent; pas de témoin ni de nœud `ugen*`/`uhid*` listé | `/mnt/usb0` visible, témoin lu (63 octets), nœud `/dev/ugen0.2` listé, aucun `uhid*` |
+| Bluetooth | `/dev/bt` s’ouvre et `fstat` réussit; `/dev/wlanbt` absent | `/dev/bt` et `/dev/wlanbt` s’ouvrent; `fstat` réussit |
+| Module Bluetooth | `dlopen` échoue : `Dynamic loading not supported` | Même résultat; ce test ne dit pas si un import statique fonctionne |
+| `app.db` | Chemin absent (`ENOENT`) | Ouverture et lecture d’un octet réussies; contenu non journalisé |
+| Lecteur optique | `/dev/cd0` absent | Ouverture et `pread` de 2048 octets à l’offset 0 réussis; contenu non journalisé |
+| TCP/80 | `EACCES` | bind réussi |
+| mDNS UDP/5353 | `SO_REUSEADDR` et `SO_REUSEPORT` acceptés; bind avec les deux options toujours refusé `EACCES` | bind simple `EADDRINUSE`; avec les deux options, bind et join réussissent; aucun datagramme reçu pendant 250 ms |
+| SSDP UDP/1900 | bind et join multicast réussis | bind et join multicast réussis |
+| Socket raw ICMP | Création réussie | Création réussie |
+| `getifaddrs()` | `ENOTSUP` | `ENOTSUP` |
+| Température | `/dev/sbi` absent | CPU `63 °C`; IOCTL SoC réussi pour IDs 0–15, valeurs `54–62 °C` |
+| Transition RW→RX | Réussie; aucun code exécuté | Réussie; aucun code exécuté |
 
-Tests ajoutés :
+**Ce qui est démontré :** l’élévation change l’espace de noms visible, l’accès à l’USB, à `/dev/sbi`, au port TCP 80, à `app.db` et à la lecture brute d’un bloc optique. `lstat()` échoue avec `EPERM` dans le témoin et passe sur les chemins visibles avec PRX; `fstat()` fonctionne dans les deux modes quand un descripteur a pu être ouvert. Le nœud `/dev/bt` est ouvrable même sans PRX.
 
-- `lstat()` sur les chemins sondés (type du lien, mode et inode), `fstat()` après ouverture de périphériques et du témoin USB; ouverture/lecture d’un octet de `app.db`, sans journaliser son contenu.
-- Lecture d’un bloc de 2048 octets à l’offset 0 de `/dev/cd0`, sans afficher ni sauvegarder les données. Cela teste une lecture brute, pas la lecture d’un DVD vidéo, le décodage MPEG-2 ou les menus.
-- Détection de `/dev/bt`, `/dev/wlanbt`, `ugen*` et `uhid*`; tentative de chargement de `libSceBluetoothHid.sprx` et résolution de trois symboles, sans les appeler. Cela ne teste pas le scan Bluetooth, l’appairage ni les périphériques.
-- Nouvelle tentative mDNS avec `SO_REUSEADDR` et `SO_REUSEPORT`; si bind et join réussissent, attente passive de 250 ms pour voir si un datagramme arrive. Aucun trafic n’est émis.
+**Limites observées :** la présence/ouverture de `/dev/bt` ne prouve pas l’appairage Bluetooth. `dlopen` n’est pas pris en charge par ce runtime; les imports statiques restent à examiner. La lecture de 2048 octets prouve l’accès brut à `/dev/cd0`, pas la lecture d’un film DVD/Blu-ray ni son décodage. Pour mDNS, `SO_REUSEPORT` permet le bind et le join avec PRX, mais aucun datagramme n’est arrivé pendant la fenêtre courte; la découverte doit être testée avec une requête DNS-SD. SSDP a seulement été lié/rejoint, sans M-SEARCH. `getifaddrs()` reste indisponible dans les deux modes; sockets raw ICMP et RW→RX réussissent déjà sans PRX.
 
-Les PKG sont déposés dans `/data/pkg`; les versions 01.02 et 01.03 de ces sondes ont été retirées. Les résultats 01.04 restent à collecter après installation et lancement.
+Les lignes de chemin de ces journaux ont un défaut de présentation : le séparateur entre `lstat()` et `stat()` manque, ce qui colle parfois le nombre errno au champ suivant. Les appels ont bien été exécutés et leurs retours sont identifiables, mais la sortie n’est pas propre; la sonde suivante corrigera ce format avant d’ajouter de nouveaux résultats.
+
+### Paquets 01.04
+
+| PKG sur la console | SHA-256 |
+|---|---|
+| `GHPR00001-privileges-off-01.04.pkg` | `ada04a7ead8be7cb998e19ff1a972225f95a96c8d5b0a49cff3dfb8a9bb1dfcd` |
+| `GHPR00002-privileges-on-01.04.pkg` | `4b1a1db6a7c176183e9d79ec663c9884668d2713bca715027098a2c4c215fdaf` |
+
+Les deux passent `pkg_validate`; seules ces deux versions de sondes restent dans `/data/pkg`.
 
 ## Inventaire demandé : capacités et niveau de preuve
 
@@ -88,22 +110,22 @@ Légende : **✅ observé** sur la PS4 dans le contexte indiqué; **⚪ non test
 
 | Catégorie | Fonction ou ressource | État sandbox / sans PRX | État avec le PRX et limites |
 |---|---|---|---|
-| Fichiers | USB monté sous `/mnt/usb0` | Le chemin était absent dans le rapport initial. | ✅ Visible; le fichier témoin a été lu dans GHPR00001. Cela ne démontre pas l’écriture libre sur toute la clé. |
-| Fichiers | `/user`, `/user/app`, `/system_data`, `app.db` | Absents dans les rapports initiaux. | ✅ Les répertoires et le fichier `app.db` sont visibles par stat/readdir. Le contenu de la base n’a pas été lu et aucune écriture n’a été faite. |
+| Fichiers | USB monté sous `/mnt/usb0` | Le chemin était absent dans le rapport initial. | ✅ Visible avec PRX dans GHPR00002; le fichier témoin a été lu (63 octets). Cela ne démontre pas l’écriture libre sur toute la clé. |
+| Fichiers | `/user`, `/user/app`, `/system_data`, `app.db` | Absents dans les rapports initiaux. | ✅ Les répertoires sont visibles par stat/readdir; une lecture d’un octet d’`app.db` réussit. Le contenu n’est pas journalisé et aucune écriture n’a été faite. |
 | Fichiers | `/user/data/kodi`, espace persistant, limite de taille | ⚪ Pas essayé. La sonde ne démontre ni ce chemin précis, ni une capacité illimitée. | ⚪ Le chemin Kodi, les quotas, les droits d’écriture et la persistance restent à mesurer. |
 | Fichiers | `/system`, `/system_ex`, remontage R/W | ⚪ Non testés. | ⚪ Aucun montage ou remount exécuté. UID 0 ne prouve pas qu’un remount Orbis réussit. |
 | Fichiers | Données d’autres applis, `/user/app`, `/mnt/sandbox/pfsmnt` | Ces chemins étaient absents dans les rapports initiaux. | Leurs répertoires sont visibles dans le rapport PRX; aucun fichier d’une autre appli ni contenu PFS n’a été ouvert. L’accès complet aux jeux/données n’est pas démontré. |
-| USB / périphériques | `/dev/ugen*`, `/dev/uhid*`, claviers, récepteurs IR/CEC | ⚪ Inventaire des nœuds pas encore fait. | ⚪ La sonde 01.04 inventorie les noms `ugen*`/`uhid*`; elle ne les ouvre pas et n’envoie aucune commande. Résultat à collecter. |
-| Lecteur optique / disques | `/dev/cd0`, DVD/BD, ISO, libdvdread/libdvdcss | Le nœud était absent dans le rapport initial; 01.02 ne pouvait pas l’ouvrir. | Le rapport historique PRX réussit `stat/open(O_RDONLY)`. ⚪ La sonde 01.04 tente en plus `pread` d’un bloc de 2048 octets; résultat à collecter. Cela ne teste toujours pas lecture DVD vidéo, décodage ou menus. |
+| USB / périphériques | `/dev/ugen*`, `/dev/uhid*`, claviers, récepteurs IR/CEC | `/dev/bt` ouvrable; aucun `ugen*`/`uhid*` listé dans le namespace du test. | `/dev/ugen0.2` listé; aucun `uhid*`. Aucun nœud USB brut ouvert ni commande envoyée. Claviers, IR et CEC non testés. |
+| Lecteur optique / disques | `/dev/cd0`, DVD/BD, ISO, libdvdread/libdvdcss | `/dev/cd0` absent. | ✅ Ouverture et lecture brute de 2048 octets à l’offset 0. Le contenu n’est pas journalisé. Lecture d’un film, navigation DVD, protections et décodage non testés. |
 | Disques internes | `/dev/da0`, `/dev/ada0`, partitions brutes | Nœuds ciblés absents initialement. | `/dev/da0` s’ouvre en lecture seule; `/dev/ada0` reste absent. Aucun octet n’a été lu/écrit et aucune partition n’a été modifiée. |
 | Température | `sceKernelGetCpuTemperature`, `sceKernelGetSocSensorTemperature` | ⚪ Symboles introuvables. | ⚪ Symboles introuvables également; aucune fonction n’a été appelée via ces symboles. Les IOCTL `/dev/sbi` donnent les mesures décrites ci-dessous. |
-| Température | IOCTL `/dev/sbi` | `/dev/sbi` absent; aucun IOCTL exécuté. | ✅ CPU IOCTL `0x4004A501` retourne 63 °C; SoC `0xC008A502` retourne 55–63 °C pour les IDs 0–15. La structure à deux entiers fonctionne sur ce firmware dans ce test. |
-| Fichiers | `lstat()`, `fstat()` | Les appels de base ne sont pas encore isolés dans l’ancien rapport. | ⚪ Ajoutés dans la sonde 01.04; résultat console à collecter. |
+| Température | IOCTL `/dev/sbi` | `/dev/sbi` absent; aucun IOCTL exécuté. | ✅ CPU IOCTL `0x4004A501` retourne 63 °C; SoC `0xC008A502` retourne 54–62 °C dans 01.04 (55–63 °C dans 01.02) pour les IDs 0–15. La structure à deux entiers fonctionne sur ce firmware dans ces tests. |
+| Fichiers | `lstat()`, `fstat()` | `lstat()` renvoie `EPERM` même pour `/app0`; `fstat()` réussit sur `/dev/bt` ouvert. | `lstat()` réussit sur les chemins présents; `fstat()` réussit sur les descripteurs ouverts. Journal 01.04 présente un défaut de saut de ligne, sans perte des codes errno. |
 | Ventilateur, ICC, LED, buzzer, alimentation | `/dev/icc_fan`, `/dev/icc`, ioctl, veille/extinction | Non testés. | `/dev/icc_fan` s’ouvre en lecture seule; `/dev/icc` reste absent. Aucun ioctl ni commande n’a été envoyé. Contrôle du ventilateur, LED, buzzer et alimentation non démontré. |
-| Bluetooth | `/dev/bt`, `/dev/wlanbt`, `libSceBluetoothHid` | ⚪ Aucun test précédent. | ⚪ La sonde 01.04 vérifie les nœuds et tente de charger le module/résoudre trois symboles; aucun appel Bluetooth, scan ou appairage n’est lancé. Résultat à collecter. |
+| Bluetooth | `/dev/bt`, `/dev/wlanbt`, `libSceBluetoothHid` | `/dev/bt` s’ouvre; `/dev/wlanbt` absent. | `/dev/bt` et `/dev/wlanbt` s’ouvrent. `dlopen` répond `Dynamic loading not supported` dans les deux modes; scan et appairage non testés. |
 | Réseau | TCP port 80 | Bind refusé avec `EACCES`. | ✅ Bind réussi puis socket fermé. |
-| Réseau | mDNS et réutilisation UDP/5353 | Bind mDNS 01.02 refusé `EACCES`. | Le bind 01.02 retourne `EADDRINUSE`; ⚪ 01.04 ajoute `SO_REUSEPORT` et attend passivement si le bind/join aboutit. Résultat à collecter. |
-| Réseau | mDNS 5353, SSDP/UPnP 1900, multicast, `getifaddrs` | `getifaddrs` retourne `ENOTSUP`; bind mDNS refusé `EACCES`; bind SSDP et joins retournent 0. | `getifaddrs` retourne aussi `ENOTSUP`; bind mDNS `EADDRINUSE` (service déjà attaché), bind SSDP et joins retournent 0. Aucun paquet n’est envoyé/reçu; découverte réelle non testée. |
+| Réseau | mDNS et réutilisation UDP/5353 | Même avec `SO_REUSEADDR`/`SO_REUSEPORT`, bind refusé `EACCES`. | `SO_REUSEPORT` rend le bind/join possible malgré un bind simple `EADDRINUSE`; aucune réception sous 250 ms. DNS-SD réel à tester. |
+| Réseau | mDNS 5353, SSDP/UPnP 1900, multicast, `getifaddrs` | `getifaddrs` retourne `ENOTSUP`; mDNS refuse bind `EACCES` même avec options de réutilisation; SSDP bind/join réussissent. | `getifaddrs` retourne aussi `ENOTSUP`; mDNS partage le port avec `SO_REUSEPORT`, mais aucun datagramme n’arrive sur 250 ms. SSDP bind/join réussissent. Aucun M-SEARCH/DNS-SD n’a encore été envoyé. |
 | Réseau | `SOCK_RAW`, ping ICMP, Wake-on-LAN, DNS externe | Création du socket raw ICMP réussie; aucun paquet envoyé. Ping, WoL et DNS non testés. | Création du socket raw ICMP réussie; aucun paquet envoyé. Ping, WoL et DNS non testés. |
 | Réseau | SMB/NFS en espace utilisateur et montage noyau | ⚪ Kodi/VLC et les montages ne sont pas testés par cette sonde. | ⚪ L’accès USB ne démontre pas le montage SMB/NFS. Les clients en espace utilisateur et les montages système sont deux sujets distincts. |
 | Code | `mmap(PROT_EXEC)`, JIT | 🟠 La sonde initiale a réussi RW puis `mprotect(PROT_READ|PROT_EXEC)` sans PRX. L’affirmation que cette transition est toujours bloquée en sandbox est contredite par cette observation. Aucun code généré n’a été exécuté. | Cette même transition n’est pas une preuve d’exécution JIT complète; aucun JIT n’a été lancé. |
@@ -142,7 +164,7 @@ Ces éléments ont aussi été ajoutés à l’inventaire. Les détails d’Auth
 | Sécurité / SAMU | /dev/sbl_srv, clés, signatures, déchiffrement PFS | Non testé. Aucune commande SAMU, clé ou archive chiffrée n’a été lue ou modifiée. |
 | NVS / flash | /dev/nvs, /dev/sflash0, flags boot, UART, région console | Non testé. La sonde n’ouvre pas ces chemins. Aucune écriture de flash/NVS n’est faite; ces affirmations ne doivent pas être présentées comme capacité acquise. |
 | Saves et trophées | libSceSaveData, sdimg/PFS, données de tous profils | Non testé. Aucun fichier de sauvegarde ou trophée n’a été consulté. Le résultat ne permet pas de conclure à l’accès à tous les comptes ou jeux. |
-| Bluetooth | /dev/bt, libSceBt, appairage et périphériques tiers | Non testé. La sonde n’ouvre pas de périphérique Bluetooth. Le comportement de DS4 et l’accès brut à d’autres contrôleurs restent à mesurer. |
+| Bluetooth | `/dev/bt`, `libSceBluetoothHid`, appairage et périphériques tiers | `/dev/bt` est ouvrable; aucune API HID appelée. | `/dev/bt` et `/dev/wlanbt` sont ouvrables; `dlopen` échoue car le runtime n’a pas le chargement dynamique. La présence du sysmodule, l’import statique, l’énumération de périphériques et l’appairage restent à mesurer. |
 | Interface réseau bas niveau | pf, ioctl sockets, promiscuité, capture, IPv6 | Non testé. Aucun socket brut, ioctl réseau, capture ou réglage IPv6 n’a été effectué. |
 | Interfaces virtuelles | tun/tap, VPN WireGuard/OpenVPN | Non testé. L’accès à l’USB et l’UID 0 ne prouvent pas la création d’interfaces ou le fonctionnement d’un VPN. |
 | Notifications | sceKernelSendNotificationRequest, icône personnalisée | Non testé par cette sonde. La disponibilité, les paramètres d’icône et les règles selon contexte de processus restent à vérifier séparément. |
@@ -155,6 +177,18 @@ Ces éléments ont aussi été ajoutés à l’inventaire. Les détails d’Auth
 | Décodage et affichage | libSceVideodec2, GNM/GNMX, Piglet, Vulkan | Hors de cette sonde. Aucun verdict sandbox/PRX sur ces bibliothèques. La lecture AVC matérielle déjà observée dans Kodi doit rester dans la grille de tests multimédia, séparée des privilèges. |
 
 Le document ne reprend donc pas les valeurs présentées comme certaines dans le texte joint (AuthId précis, caps à `0xffff...`, quotas mémoire, nœuds GPU, ports, limites audio, etc.) sans résultat source/console correspondant. Elles sont répertoriées ici avec leur statut réel pour éviter de les confondre avec l’accès USB et UID 0 déjà observés.
+
+## Prochaines sondes proposées
+
+Ordre retenu pour la prochaine itération :
+
+1. **Découverte réseau réelle** : envoyer une requête DNS-SD mDNS (`_services._dns-sd._udp.local`) et un `M-SEARCH` SSDP, puis consigner seulement le nombre de réponses. Comparer les modes sans journaliser les noms d’hôtes ni adresses.
+2. **API réseau Orbis** : appeler `sceNetCtlInit/GetInfo` pour les codes appareil, lien, IP, route et DNS, en n’enregistrant que les codes retour; vérifier une alternative à `getifaddrs()` qui retourne `ENOTSUP` dans les deux modes.
+3. **Média optique** : lire quelques secteurs de métadonnées ISO9660/UDF et noter uniquement leurs signatures. Cela distingue un accès brut d’un volume reconnu; la lecture d’un film demande ensuite un disque DVD vidéo inséré et un test séparé de décodage.
+4. **Bluetooth** : remplacer le test `dlopen` par l’état du sysmodule et étudier les imports statiques disponibles. N’appeler une fonction d’énumération qu’après confirmation de son ABI; ne pas lancer d’appairage ni envoyer de rapports HID.
+5. **Systèmes de fichiers** : sonder `fstatat()` et `getfsstat()` en lecture seule pour les montages visibles. Les tests de création/écriture resteront cantonnés à un petit fichier temporaire appartenant à l’application; aucune écriture dans `/system`, `/user/app` ou les bases système.
+
+Les tests déjà concluants (accès USB témoin, `/dev/sbi` température, TCP/80, `lstat/fstat` de base) ne seront pas répétés dans chaque rapport, sauf un petit contrôle d’identité UID/Title ID pour garder la comparaison valide. Le prochain changement corrigera aussi les sauts de ligne manquants dans le journal 01.04.
 
 ## Source et suivi
 
