@@ -14,6 +14,10 @@ PRX GoldHEN qui sort du sandbox le processus d’une application ciblée par Tit
 
 3. Relance l’application.
 
+## Sortie de l’application
+
+Le plugin conserve la sauvegarde créée par la commande 2 et tente de restaurer les credentials avec la commande 3 à la sortie normale du processus. Le callback `module_stop` fournit une seconde voie de nettoyage lors du déchargement du PRX. Une terminaison forcée peut empêcher l’exécution de ces callbacks.
+
 ## Essais et documentation
 
 Les sondes vérifient les accès disponibles avec les privilèges GoldHEN sur Orbis. Le [catalogue](docs/privilege-access-evidence.md) rassemble les résultats et les procédures de test.
