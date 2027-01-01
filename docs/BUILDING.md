@@ -20,8 +20,8 @@ Adapter uniquement les chemins aux outils installés sur la machine :
 ~~~bash
 export PS4_KIT_SDK="/path/to/ps4-kit-export"
 export GOLDHEN_SDK="/path/to/GoldHEN_Plugins_SDK"
-export CLANG="/path/to/clang-23"
-export LD="/path/to/ld.lld-23"
+export CLANG="/path/to/clang"
+export LD="/path/to/ld.lld"
 export CREATE_FSELF="/path/to/create-fself"
 
 make plugin
@@ -51,9 +51,9 @@ Le fichier à utiliser avec le Plugin Loader est le **PRX final**. L’ELF et l�
 
 Les PR docs-only et les changements limités aux sondes démarrent le job pour fournir le check obligatoire de protection de main. Seule l’étape légère de détection des fichiers s’exécute; elle saute le téléchargement des SDK, make plugin, le checksum et l’upload. Le check vert signifie « build non nécessaire », pas « PRX compilé ». Le lancement manuel force une compilation.
 
-### 🧪 Toolchains locales et CI
+### 🧪 Version de la CI
 
-Le build local de PS4-Kit utilise son export préparé avec LLVM/Clang 23.1.8; garde Clang et LLD de la même version majeure que cet export. La CI n’a pas accès à cet export privé/non publié : elle utilise OpenOrbis v0.5.4 et LLVM/Clang 18, la version de l’archive verrouillée dans `ci/toolchain.lock.json`. Ce sont deux couples SDK/compilateur vérifiés séparément, pas une promesse de binaires identiques. Clang 23 n’apporte pas de changement nécessaire au PRX dans le build CI; passer la CI à 23 demanderait de changer aussi l’archive OpenOrbis et de revalider la combinaison.
+La CI utilise OpenOrbis v0.5.4 et LLVM/Clang 18, avec les versions fixées dans [`ci/toolchain.lock.json`](../ci/toolchain.lock.json) pour reproduire le build.
 
 Pour faire évoluer l’environnement CI, mettre à jour le tag et le SHA-256 OpenOrbis dans le verrou, puis vérifier un build complet. Le commit du GoldHEN Plugin SDK est également mis à jour explicitement. Les changements de versions de GitHub Actions sont proposés par Dependabot.
 
