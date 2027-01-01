@@ -142,14 +142,14 @@ Lire ce fichier intégralement. Le socle général est autonome ; la partie spé
 - Maintenir le plugin GoldHEN expérimental et ses sondes. Séparer résultats de compilation, observations console et hypothèses à tester.
 - Le chargement est ciblé par Title ID selon la configuration. Ne pas activer implicitement [default] pour toutes les applications.
 - Ne pas utiliser libjbc. Ne pas prétendre qu’un syscall 500 ou le plugin confère automatiquement tous les privilèges, l’UID root ou l’accès à toute ressource.
-- Sources canoniques : README.md, docs/BUILDING.md et docs/privilege-access-evidence.md. Les logs bruts ne sont pas requis.
+- Sources canoniques : README.md (présentation et installation), docs/BUILDING.md (contributeurs et compilation) et docs/privilege-access-evidence.md (mesures et pistes). Le README reste orienté utilisateur ; ne pas y recopier les détails CI ou de maintenance. Les logs bruts ne sont pas requis.
 
 ### 🖥️ Environnement et validation
 
 - Branche principale main. Une issue, une branche et une PR par sujet; fusion squash. Git/gh via Windows MCP/WSL pour l’administration GitHub si requis.
 - Linux/WSL : configurer PS4_KIT_SDK, GOLDHEN_SDK, CLANG, LD et CREATE_FSELF, puis make plugin. PLUGIN_BUILD_DIR et PLUGIN_OUTPUT_DIR choisissent les dossiers. Voir docs/BUILDING.md.
 - make probes compile les sondes; make plugin compile le plugin.
-- CI sur ubuntu-24.04, OpenOrbis et GoldHEN Plugin SDK verrouillés dans ci/toolchain.lock.json. Chaque PR/push démarre le contrôle de portée. Les changements docs-only et sonde-only sautent SDK, compilation et upload; le petit contrôle reste vert car ce check est obligatoire sur main. Un check vert sur docs ne signifie pas qu’un PRX a été compilé.
+- CI sur ubuntu-26.04, OpenOrbis et GoldHEN Plugin SDK verrouillés dans ci/toolchain.lock.json. Chaque PR/push démarre le contrôle de portée. Les changements docs-only et sonde-only sautent SDK, compilation et upload; le petit contrôle reste vert car ce check est obligatoire sur main. Un check vert sur docs ne signifie pas qu’un PRX a été compilé.
 - Les changements plugin_src/, scripts/build-plugin.sh, Makefile, ci/toolchain.lock.json ou du workflow déclenchent un build et un artefact Actions conservé 30 jours. Aucun test console n’est fait par la CI.
 - Dependabot et l’alerte toolchain tournent à 03:00 Europe/Paris. L’alerte ouvre/actualise une issue si les pins amont divergent et la ferme quand ils correspondent; elle ne modifie pas main.
 
@@ -164,7 +164,7 @@ Lire ce fichier intégralement. Le socle général est autonome ; la partie spé
 
 - La compilation valide seulement l’artefact avec la toolchain utilisée. Les effets de privilèges nécessitent un test console séparé avec commit, firmware, Title ID, configuration et résultat.
 - Tests bornés et non destructifs; ne pas écrire sur périphériques, partitions ou bases système pour tester un accès.
-- Releases stables manuelles par tag après revue du build et validation console du commit. Aucune release automatique n’existe actuellement. Un futur workflow de tag peut construire et joindre PRX + SHA-256 sans publier à chaque fusion.
+- Releases manuelles par tag après revue du build et validation console du commit. La release expérimentale v0.1.0 est publiée ; aucune release automatique n’est configurée.
 - Ne pas transférer, installer ni exécuter sur console sans instruction explicite couvrant ce test.
 
 ### 🏷️ Domaines GitHub
