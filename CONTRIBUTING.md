@@ -7,6 +7,7 @@ Le dépôt est maintenu par une seule personne. Les retours publics sont bienven
 - Pour un défaut reproductible, ouvrir une issue avec le modèle **Bug report**.
 - Pour une question ou une idée générale, utiliser les [Discussions](https://github.com/Nabouna32/GoldHEN-Privilege-Plugin/discussions).
 - Ne pas joindre de sauvegarde, dump mémoire, identifiant personnel ou données privées de console.
+- Pour signaler une vulnérabilité en privé, suivre [SECURITY.md](SECURITY.md), pas une issue publique.
 
 ## 🔧 Proposer un changement
 

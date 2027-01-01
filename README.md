@@ -1,6 +1,6 @@
 # 🎮 GoldHEN Privilege Plugin
 
-PRX GoldHEN qui sort du sandbox le processus d’une application ciblée par Title ID et lui applique les privilèges GoldHEN.
+PRX GoldHEN expérimental qui change le contexte de privilèges du processus d’une application ciblée par Title ID.
 
 ## Installation
 
@@ -20,8 +20,12 @@ Le plugin conserve la sauvegarde créée par la commande 2 et tente de restaurer
 
 ## Essais et documentation
 
-Les sondes vérifient les accès disponibles avec les privilèges GoldHEN sur Orbis. Le [catalogue](docs/privilege-access-evidence.md) rassemble les résultats et les procédures de test.
+Les sondes comparent des opérations ciblées en modes OFF et ON. Le [catalogue](docs/privilege-access-evidence.md) rassemble les résultats et les procédures.
+
+> [!WARNING]
+> Un UID 0 ne garantit pas l’accès à toutes les ressources Orbis. Les résultats dépendent du firmware, du modèle et du Title ID; le catalogue est non exhaustif.
 
 - [Compilation du PRX](docs/BUILDING.md)
 - [Contribuer ou signaler un problème](CONTRIBUTING.md)
+- [Signaler une vulnérabilité](SECURITY.md)
 - [Licence MIT](LICENSE)

@@ -3,3 +3,6 @@ contact_links:
   - name: 💬 Questions et idées
     url: https://github.com/Nabouna32/GoldHEN-Privilege-Plugin/discussions
     about: Utilise les Discussions pour les questions générales et idées.
+  - name: 🔒 Signaler une vulnérabilité en privé
+    url: https://github.com/Nabouna32/GoldHEN-Privilege-Plugin/security/advisories/new
+    about: Transmets les détails sensibles via le canal privé GitHub, sans publier d’exploit.

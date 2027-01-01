@@ -1,9 +1,12 @@
 # 🔎 Accès testés avec les privilèges GoldHEN
 
-Le PRX sort du sandbox le processus ciblé et lui applique les privilèges GoldHEN. Ce catalogue rassemble les essais réalisés ensuite avec les sondes OFF et ON pour relever les accès concrets disponibles sur Orbis.
+Ce catalogue rassemble des comparaisons réalisées avec des sondes OFF et ON pour certaines opérations sur une PS4 donnée. Le plugin demande le changement de contexte via GoldHEN; le résultat ne garantit pas que toutes les restrictions du sandbox soient levées.
+
+> [!IMPORTANT]
+> Cette liste est **non exhaustive**. Orbis comporte de nombreuses politiques, appels noyau, services, pilotes, objets et ressources dont nous ne connaissons pas encore toutes les différences. Une entrée absente ne prouve ni l’autorisation ni le refus. Chaque résultat vaut uniquement pour l’opération, le firmware, le modèle, le Title ID, la configuration et la sonde indiqués. UID 0 ne signifie pas accès universel.
 
 > [!WARNING]
-> Les accès privilégiés peuvent endommager des données ou perturber le système. Les exemples ci-dessous sont en lecture seule. La sonde ne modifie pas les données système, le ventilateur, un autre processus ou l’alimentation.
+> Les essais réels doivent rester bornés. Les résultats documentés ici proviennent d’opérations précises et ne démontrent pas un accès général aux ressources du système.
 
 ## 🧭 Méthode de comparaison
 
@@ -98,7 +101,7 @@ if (fd >= 0) {
 
 Référence complémentaire : [PS4 Dev Wiki — IOCTL](https://www.psdevwiki.com/ps4/IOCTL).
 
-## 🧪 Pistes restantes à tester
+## 🧪 Pistes non exhaustives à tester
 
 Ces capacités sont des pistes, pas des résultats. Comparer la même opération en OFF et ON. Privilégier la lecture seule et ne pas traiter UID 0 comme une preuve suffisante.
 
@@ -123,4 +126,4 @@ Ces capacités sont des pistes, pas des résultats. Comparer la même opération
 
 ## 🔄 Règle de mise à jour
 
-Ajouter une capacité à **Différences mesurées** uniquement si la même opération a été tentée en OFF et ON et que les retours montrent une différence. Garder les idées non testées dans **Pistes restantes**. Ne pas documenter comme capacité un résultat identique entre les modes.
+Ajouter une capacité à **Différences mesurées** uniquement si la même opération a été tentée en OFF et ON et que les retours montrent une différence. Garder les idées non testées dans **Pistes non exhaustives**. Ne pas documenter comme capacité un résultat identique entre les modes.
