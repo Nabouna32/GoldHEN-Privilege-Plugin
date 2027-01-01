@@ -68,9 +68,9 @@ Les artefacts Actions expirent après 30 jours. Pour une distribution durable, p
 
 ## 🕒 Mises à jour automatiques
 
-Dependabot contrôle chaque jour les références GitHub Actions à **03:00 Europe/Paris** et regroupe les mises à jour en une PR. Un workflow planifié à la même heure compare aussi le dernier release OpenOrbis (y compris le digest de l’archive) et le commit de la branche principale du GoldHEN Plugin SDK avec le verrou local. Les écarts apparaissent dans le résumé de l’exécution **Check PS4 toolchain updates**.
+Dependabot contrôle chaque jour les références GitHub Actions à **03:00 Europe/Paris** et regroupe les mises à jour en une PR. Un workflow planifié à la même heure compare aussi le dernier release OpenOrbis (y compris le digest de l’archive) et le commit de la branche principale du GoldHEN Plugin SDK avec le verrou local. En cas d’écart, il ouvre ou actualise une issue unique **[Toolchain] Update available**. Quand les pins correspondent à nouveau à l’amont, il ferme cette issue. Les logs Actions ne sont donc pas nécessaires pour voir qu’une mise à jour attend une revue.
 
-Le contrôle amont est en lecture seule : il ne modifie pas <code>main</code> et ne crée pas de PR automatique. Après vérification d’un nouvel export ou commit, actualiser <code>ci/toolchain.lock.json</code> dans une PR ; la CI PRX compile alors le candidat. Cette étape de revue évite qu’un changement SDK soit promu sans build réussi.
+Le contrôle amont ne modifie pas <code>main</code> et ne crée pas de PR automatique : l’issue sert de rappel durable. Après vérification d’un nouvel export ou commit, actualiser <code>ci/toolchain.lock.json</code> dans une PR ; la CI PRX compile alors le candidat. Cette étape de revue évite qu’un changement SDK soit promu sans build réussi.
 
 Le dépôt n’a pas de dépendances npm, Python ou Go déclarées localement. Les versions des toolchains téléchargées par la CI sont donc verrouillées dans le fichier JSON et révisées explicitement. Les heures planifiées suivent l’heure d’été/hiver ; GitHub peut retarder un workflow en période de charge.
 

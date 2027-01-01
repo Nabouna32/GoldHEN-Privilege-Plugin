@@ -2,6 +2,7 @@
 
 [![Build PRX](https://github.com/Nabouna32/GoldHEN-Privilege-Plugin/actions/workflows/build-prx.yml/badge.svg?branch=main)](https://github.com/Nabouna32/GoldHEN-Privilege-Plugin/actions/workflows/build-prx.yml)
 [![Latest release](https://img.shields.io/github/v/release/Nabouna32/GoldHEN-Privilege-Plugin?display_name=tag)](https://github.com/Nabouna32/GoldHEN-Privilege-Plugin/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Plugin GoldHEN expérimental pour PS4 homebrew. Il applique le mécanisme de privilèges GoldHEN aux applications configurées par Title ID. Les sondes du dépôt comparent les accès observés avec et sans le plugin.
 
@@ -32,7 +33,7 @@ La CI tourne sur GitHub-hosted Ubuntu. Elle ne recompile que si les sources du p
 
 Le binaire est fourni comme artefact de l’exécution Actions. Cela confirme une compilation réussie ; ce n’est ni une installation console ni un test réel sur PS4. La CI utilise des versions verrouillées d’OpenOrbis et du GoldHEN Plugin SDK. Le build local peut utiliser l’export PS4-Kit indiqué dans le guide.
 
-Deux contrôles de maintenance tournent chaque jour à 03:00 Europe/Paris : Dependabot regroupe les mises à jour des GitHub Actions ; un workflow séparé compare les toolchains verrouillées avec les dernières versions amont et affiche les écarts dans le résumé Actions. Il ne modifie pas automatiquement <code>main</code>.
+Deux contrôles tournent chaque jour à 03:00 Europe/Paris : Dependabot regroupe les mises à jour des GitHub Actions ; le suivi OpenOrbis/GoldHEN ouvre ou actualise une issue unique si les pins amont changent, puis la ferme quand ils correspondent à nouveau. Tu n’as pas à surveiller les logs Actions. Le workflow ne modifie pas <code>main</code>.
 
 ## 🛠️ Compiler en local
 
@@ -56,3 +57,5 @@ La sortie finale est un fichier <code>.prx</code> sous <code>bin/gh-auto-jailbre
 - [Discussions](https://github.com/Nabouna32/GoldHEN-Privilege-Plugin/discussions)
 
 Les résultats du catalogue proviennent des deux sondes exécutées sur la console de test en Orbis 11.00. Ils ne constituent pas une garantie pour d’autres firmwares, modèles ou Title IDs. Les opérations d’écriture système, de modification matérielle, d’injection et de commande d’alimentation ne sont pas déclarées testées.
+
+Le code et la documentation de ce dépôt sont publiés sous [licence MIT](LICENSE). Les outils et dépendances tiers gardent leurs propres licences.
