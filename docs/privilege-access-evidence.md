@@ -29,6 +29,20 @@ flowchart TD
 | 🟡 | Nœud ou chemin accessible en ON, fonction complète à tester |
 | ⚪ | Piste proposée sans preuve suffisante |
 
+## 🗂️ Provenance des mesures conservées
+
+Les rapports bruts ont été retirés de l’arbre courant après leur synthèse. Ils restent consultables dans l’historique Git aux commits suivants; les versions indiquées correspondent aux PKG lancés sur la console.
+
+| Sonde | Commit source du rapport archivé | Fichiers d’origine | Portée retenue |
+|---|---|---|---|
+| v1.04 | [52485c7](https://github.com/Nabouna32/GoldHEN-Privilege-Plugin/commit/52485c7770ca2562ce19e322d623dc562cb4589a) | `docs/evidence/2027-01-01-privileges-off-v104.log`, `...on-v104.log` | Identité, USB, chemins système, températures `/dev/sbi`, TCP/80, mDNS/5353, sockets, modules et lecteur optique. Source principale des résultats historiques détaillés. |
+| v1.05 | [84d9b89](https://github.com/Nabouna32/GoldHEN-Privilege-Plugin/commit/84d9b89b0c37f819b867256a700169ad23f9acf0) | `docs/evidence/2027-01-01-privileges-off-v105.log`, `...on-v105.log` | Confirmation mDNS et SSDP; contrôles optiques/chemins. Les résultats `fstatat` et Bluetooth n’étaient pas concluants. |
+| v1.06 | [b479a4d](https://github.com/Nabouna32/GoldHEN-Privilege-Plugin/commit/b479a4dff71f22c5e8783d78f0fe32b0b4dbb536) | `docs/evidence/2027-01-01-privileges-off-v106.log`, `...on-v106.log` | Confirmation mDNS, SSDP, lecture UDF sur `/dev/cd0` et visibilité de `/user/app`. Base du bilan actuel. |
+
+Les premiers fichiers de `#3` ne servent pas à conclure OFF contre ON : certaines exécutions dites OFF avaient le plugin chargé par défaut ou donnaient des identités incohérentes. Ils restent dans l’historique pour la traçabilité, mais ne sont pas une preuve comparative fiable.
+
+La sonde v1.07 regroupe les questions encore ouvertes dans une paire de PKG : bind TCP/UDP 53 et 443, lecture seule du premier secteur de `/dev/da0`, chargement d’un PRX témoin minimal, puis résolution et appel d’un export témoin par `sceKernelDlsym`. Le module n’a aucun effet de bord. Elle ne répète pas les essais déjà établis ci-dessus. Chaque rapport inclut version, commit et identité du processus. Les PKG sont compilés et validés, mais ces nouveaux essais attendent encore le lancement console.
+
 ## 🟢 Différences mesurées entre les sondes
 
 | Ressource | OFF | ON | Point d’entrée et limite |
