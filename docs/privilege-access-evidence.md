@@ -110,12 +110,12 @@ Les variantes ont été recompilées avec le même code et le même export local
 
 | PKG prêt à tester | Title ID | Mode | SHA-256 | Validation |
 |---|---|---|---|---|
-| `GHPR00001-privileges-off-01.05.pkg` | `GHPR00001` | sans PRX | `052832cff386fd5c2f10ee1315e9e6e273610a3017e4adee99cc01978ed3b368` | `pkg_validate` réussi |
-| `GHPR00002-privileges-on-01.05.pkg` | `GHPR00002` | PRX par Title ID | `a59fae433e258a9c9a461df783d6953db098017c7ef553634c4fd908beec89d9` | `pkg_validate` réussi |
+| `GHPR00001-privileges-off-01.05.pkg` | `GHPR00001` | sans PRX | `052832cff386fd5c2f10ee1315e9e6e273610a3017e4adee99cc01978ed3b368` | `pkg_validate` réussi; transféré dans `/data/pkg`; SHA relu par FTP identique |
+| `GHPR00002-privileges-on-01.05.pkg` | `GHPR00002` | PRX par Title ID | `a59fae433e258a9c9a461df783d6953db098017c7ef553634c4fd908beec89d9` | `pkg_validate` réussi; transféré dans `/data/pkg`; SHA relu par FTP identique |
 
-Les fichiers sont dans `bin/goldhen-probes-v105/`. La sonde 01.05 garde UID et Title ID comme contrôle, puis teste NetCtl (retours seulement), envoie une requête DNS-SD mDNS et un SSDP M-SEARCH, compte les réponses sans enregistrer le contenu, lit les signatures des secteurs optiques 16 et 256, appelle `fstatat()` sur trois chemins et demande l’état brut du sysmodule Bluetooth. Elle n’essaie pas de charger un module Bluetooth, de s’appairer, d’écrire sur le disque ou de modifier l’état système.
+Les fichiers sont dans `bin/goldhen-probes-v105/` et sur la console dans `/data/pkg/`; les deux fichiers ont été relus par FTP et leurs SHA-256 correspondent aux PKG locaux. La sonde 01.05 garde UID et Title ID comme contrôle, puis teste NetCtl (retours seulement), envoie une requête DNS-SD mDNS et un SSDP M-SEARCH, compte les réponses sans enregistrer le contenu, lit les signatures des secteurs optiques 16 et 256, appelle `fstatat()` sur trois chemins et demande l’état brut du sysmodule Bluetooth. Elle n’essaie pas de charger un module Bluetooth, de s’appairer, d’écrire sur le disque ou de modifier l’état système.
 
-**État console :** ces paquets sont construits et validés sur PC; ils ne sont pas encore lancés sur la PS4. Aucun résultat mDNS, SSDP, NetCtl, ISO/UDF ou état Bluetooth 01.05 ne doit être considéré comme observé avant récupération des deux rapports.
+**État console :** les paquets sont transférés dans `/data/pkg` et leur intégrité a été vérifiée par relecture FTP. Ils ne sont pas encore installés/lancés sur la PS4. Aucun résultat mDNS, SSDP, NetCtl, ISO/UDF ou état Bluetooth 01.05 ne doit être considéré comme observé avant récupération des deux rapports.
 
 ## Inventaire demandé : capacités et niveau de preuve
 

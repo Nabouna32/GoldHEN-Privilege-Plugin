@@ -19,7 +19,7 @@ Cette configuration donne les privilèges à Kodi et VLC au démarrage via GoldH
 
 ## Mesures de la sonde
 
-La sonde 01.04 a établi les premiers contrastes USB, température, TCP/80, `lstat/fstat`, lecteur optique brut et nœuds Bluetooth. La 01.05 ajoute des requêtes DNS-SD/SSDP, NetCtl, signatures ISO/UDF et état du sysmodule Bluetooth. Les PKG 01.05 sont dans `bin/goldhen-probes-v105/`; ils sont validés, mais leurs rapports console restent à récupérer. Voir la [matrice de preuves et les procédures](docs/privilege-access-evidence.md).
+La sonde 01.04 a établi les premiers contrastes USB, température, TCP/80, `lstat/fstat`, lecteur optique brut et nœuds Bluetooth. La 01.05 ajoute des requêtes DNS-SD/SSDP, NetCtl, signatures ISO/UDF et état du sysmodule Bluetooth. Les PKG 01.05 sont dans `bin/goldhen-probes-v105/` et `PS4:/data/pkg/`; validation et SHA-256 après relecture FTP réussies. Leurs rapports console restent à récupérer. Voir la [matrice de preuves et les procédures](docs/privilege-access-evidence.md).
 
 Pour la température, elle essaie les symboles libkernel puis les IOCTL documentés de `/dev/sbi` : CPU `0x4004A501` et SoC `0xC008A502` (IDs 0 à 15, borne de sécurité). Elle n’envoie aucune commande de ventilateur/ICC, n’écrit aucun fichier système, ne lit aucun contenu de disque dans les logs, et n’exécute pas de code généré.
 
