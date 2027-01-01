@@ -1,0 +1,15 @@
+; Exact Title ID sections only. No [default] section is intentional.
+; GHPR00001 is the unprivileged control: leave it out.
+[GHPR00002]
+/data/GoldHEN/plugins/gh_auto_jailbreak.prx
+
+; Privileged apps loaded by the same GoldHEN PRX.
+[KODI02200]
+/data/GoldHEN/plugins/gh_auto_jailbreak.prx
+
+[VLCP03024]
+/data/GoldHEN/plugins/gh_auto_jailbreak.prx
+
+; Preserve the existing YouTube ad-block entry.
+[CUSA01015]
+/data/GoldHEN/plugins/yt_adblock.prx

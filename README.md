@@ -1,26 +1,15 @@
-# Sondes GoldHEN et PS4-Kit pour PS4 11.00
+# Catalogue des privilèges GoldHEN sur PS4
 
-Ce dépôt compare les runtimes PS4-Kit startup Off et On, puis documente le test séparé du PRX GoldHEN qui exécute le syscall 500 dans un processus cible.
+Ce dépôt compare les mêmes sondes dans deux modes : sans PRX et avec le PRX GoldHEN chargé par Title ID. Le catalogue des accès réellement différenciés, des méthodes d’utilisation et des pistes non validées est dans [docs/privilege-access-evidence.md](docs/privilege-access-evidence.md).
 
-## Comparaison des PKG
+## Résultat principal
 
-| PKG | Runtime PS4-Kit | Rapport sur la PS4 |
-|---|---|---|
-| GHPR00001 | `--goldhen-startup off` | `/data/gh_probe_startup_off.txt` |
-| GHPR00002 | `--goldhen-startup on` | `/data/gh_probe_startup_on.txt` |
+Les différences mesurées concernent l’identité du processus, plusieurs chemins système, l’USB, la température via `/dev/sbi`, TCP/80, le bind direct mDNS/5353 et l’accès brut à `/dev/cd0`. Chaque ligne du catalogue donne l’opération essayée et sa limite. SSDP répond dans les deux modes; les compteurs 18/20 ne prouvent pas un effet de privilège.
 
-Les rapports initiaux Off/On n’ont pas montré de différence d’accès. Avec le PRX final créé par `create-fself`, GoldHEN le charge dans GHPR00001; le klog confirme `plugin_load returned with 0x00000000`, et la sonde Off relève UID/EUID/GID/EGID=0, voit `/mnt/usb0` et lit le fichier témoin. La configuration `[default]` est ensuite activée. L’utilisateur confirme aussi que d’autres applications démarrent avec les privilèges; leurs Title IDs et klogs ne sont pas encore consignés individuellement ici.
+## Construire
 
-## Documentation de référence
+- `make probes` compile et valide les deux PKG de sonde.
+- `make plugin` compile le PRX GoldHEN final avec `create-fself`.
+- Procédure complète de build, de transfert du `.prx` et de configuration par Title ID : [docs/BUILDING.md](docs/BUILDING.md).
 
-La [matrice sandbox / PRX](docs/privilege-access-evidence.md) regroupe l’inventaire demandé pour Kodi/VLC, les résultats vérifiés et les limites des tests : USB, stockage, DVD/Blu-ray, températures, réseau, addons, JIT, fonctions système et décodage multimédia. Les capacités marquées non testées ne sont pas présentées comme acquises.
-
-## État
-
-- 🟢 PRX final chargé dans GHPR00001; plugin_load retourne 0 et la sonde Off relève UID 0.
-- 🟢 L’utilisateur confirme le démarrage privilégié d’autres applications avec [default]; Title IDs et klogs détaillés restent à consigner.
-- 🟢 Accès à `/mnt/usb0` et lecture du témoin confirmés dans cette sonde.
-- 🟢 `plugins.ini` relu par FTP après ajout de `[default]`; l’entrée existante de yt_adblock est préservée.
-- 🟢 Aucun message de diagnostic jailbreak_rc n’est émis par le PRX silencieux.
-- 🟠 Température non qualifiée : la sonde actuelle n’a pas appelé les fonctions de température ni les IOCTL de `/dev/sbi`.
-- ⚪ Décodage vidéo/audio, réseau multicast, lecteurs optiques, addons Kodi et opérations matérielles restent des tests séparés.
+Les traces brutes des sondes ne sont pas conservées dans le dépôt; les résultats utiles et les limites sont résumés dans le catalogue.
