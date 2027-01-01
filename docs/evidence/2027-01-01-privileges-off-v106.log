@@ -1,7 +1,0 @@
-probe=goldhen_privilege_off
-uid=1 euid=1 gid=1 egid=1 pid=90
-report_path=/data/gh_probe_privileges_off_v106.txt
-query name=dns_sd_mdns bind_rc=-1 bind_errno=13 fallback_bind_rc=0 fallback_bind_errno=0 join_rc=0 join_errno=0 send_bytes=46 send_errno=0 valid_responses=1 ignored_datagrams=0 parser=dns_qr
-query name=ssdp_m_search bind_rc=0 bind_errno=0 fallback_bind_rc=-2 fallback_bind_errno=0 join_rc=0 join_errno=0 send_bytes=94 send_errno=0 valid_responses=18 ignored_datagrams=1 parser=ssdp_http_200
-optical open_rc=-1 errno=2
-user_app opendir_rc=-1 errno=2
