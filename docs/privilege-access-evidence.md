@@ -1,13 +1,13 @@
-# 🔎 Catalogue des accès avec et sans le plugin
+# 🔎 Tests comparatifs des accès Orbis après sortie du sandbox
 
-Ce catalogue sépare les différences observées sur console des capacités encore à vérifier. Il décrit des résultats et points d’entrée de code, pas une promesse générale de privilèges.
+Ce document rassemble des observations faites par les sondes OFF et ON. Le PRX demande à GoldHEN de sortir du sandbox le processus ciblé; il ne contient pas de fonctions dédiées à l’USB, aux températures, au réseau ou aux disques. Les ressources visibles après cette étape relèvent du comportement de GoldHEN et d’Orbis. Une mise à jour du PRX ne crée pas de nouveaux types d’accès.
 
 > [!WARNING]
 > Les accès privilégiés peuvent endommager des données ou perturber le système. Les exemples ci-dessous sont en lecture seule. La sonde ne modifie pas les données système, le ventilateur, un autre processus ou l’alimentation.
 
 ## 🧭 Méthode de comparaison
 
-Comparaison sur une PS4 de test, Orbis 11.00, avec les PKG OFF et ON. Le plugin est configuré par Title ID et appelle l’interface GoldHEN syscall 500, commande 2. Aucun <code>libjbc</code>. Chargement du PRX et changement d’identité confirmés séparément des opérations d’accès.
+Comparaison sur une PS4 de test, Orbis 11.00, avec les sondes OFF (sans entrée de plugin) et ON (PRX chargé pour le Title ID). Le PRX utilise l’interface GoldHEN syscall 500, commande 2. Aucun <code>libjbc</code>. Le chargement du PRX, l’identité du processus et chaque opération d’accès sont vérifiés séparément. Les mesures ci-dessous décrivent les sondes; elles ne sont pas des fonctionnalités ajoutées par une version du PRX.
 
 ~~~mermaid
 flowchart TD
@@ -29,7 +29,7 @@ flowchart TD
 | 🟡 | Nœud ou chemin accessible en ON, fonction complète à tester |
 | ⚪ | Piste proposée sans preuve suffisante |
 
-## 🟢 Différences mesurées
+## 🟢 Différences mesurées entre les sondes
 
 | Ressource | OFF | ON | Point d’entrée et limite |
 |---|---|---|---|
