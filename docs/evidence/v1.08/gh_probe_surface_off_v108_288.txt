@@ -1,0 +1,21 @@
+probe=goldhen_privilege_off version=01.08 build=249f2234e218 tree=clean pid=288
+report_path=/data/gh_probe_surface_off_v108_288.txt
+sysctl name=kern.ostype rc=0 errno=0 returned_length=8 value_logged=no
+sysctl name=kern.osrelease rc=0 errno=0 returned_length=14 value_logged=no
+sysctl name=hw.ncpu rc=0 errno=0 returned_length=4 value_logged=no
+sysctl name=hw.pagesize rc=0 errno=0 returned_length=4 value_logged=no
+raw_socket kind=icmp socket_rc=0 errno=0
+raw_socket_close kind=icmp rc=0 errno=0
+raw_socket kind=route socket_rc=0 errno=0
+raw_socket_close kind=route rc=0 errno=0
+mmap_rwx rc=0 errno=0
+munmap_rwx rc=0 errno=0
+mmap_rw rc=0 errno=0
+mprotect_rw_to_rx rc=0 errno=0 code_written=no code_executed=no
+munmap_rw_to_rx rc=0 errno=0
+device_open path=/dev/sflash0 rc=-1 errno=2 content_read=no ioctl_called=no
+device_open path=/dev/sflash1 rc=-1 errno=2 content_read=no ioctl_called=no
+device_open path=/dev/sflash2 rc=-1 errno=2 content_read=no ioctl_called=no
+device_open path=/dev/uhid0 rc=-1 errno=2 content_read=no ioctl_called=no
+device_open path=/dev/uhid1 rc=-1 errno=2 content_read=no ioctl_called=no
+device_open path=/dev/icc rc=-1 errno=2 content_read=no ioctl_called=no
