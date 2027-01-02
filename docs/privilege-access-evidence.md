@@ -49,7 +49,7 @@ Les premiers fichiers de `#3` ne servent pas à conclure OFF contre ON : certain
 
 La sonde v1.07 regroupe les questions encore ouvertes dans une paire de PKG : bind TCP/UDP 53 et 443, lecture seule du premier secteur de `/dev/da0`, chargement d’un PRX témoin minimal, puis résolution et appel d’un export témoin par `sceKernelDlsym`. Le module n’a aucun effet de bord. Elle ne répète pas les essais déjà établis ci-dessus. Chaque rapport inclut la version, le commit, l’état de l’arbre source (`tree=clean`, `dirty` ou `unknown`) et l’identité du processus. Le build marque `dirty` si des sources suivies ou non suivies dans `Makefile`, `assets/`, `probes/` ou `scripts/build-probes.sh` diffèrent du commit. Les PKG sont compilés et validés, mais ces nouveaux essais attendent encore le lancement console.
 
-La paire v1.08 a été lancée avec les Title ID GHPR00001 (OFF) et GHPR00002 (ON). Les quatre sysctl allowlistés, l’ouverture/fermeture des sockets ICMP bruts et route, et les opérations mmap/mprotect ont les mêmes retours dans les deux modes. Les nœuds `/dev/sflash1`, `/dev/sflash2`, `/dev/uhid0`, `/dev/uhid1` et `/dev/icc` sont absents dans les deux modes. Seul `/dev/sflash0` diffère : absent en OFF (`ENOENT`), ouvert puis fermé en lecture seule en ON. Cela prouve uniquement que ce nœud peut être ouvert dans cette configuration; aucun contenu ni IOCTL n’a été testé.
+La paire v1.08 a été lancée avec les Title ID GHPR00001 (OFF) et GHPR00002 (ON). Le seul écart observé est l’ouverture en lecture seule de `/dev/sflash0` en ON; il est décrit ci-dessous. Les opérations aux résultats identiques sont conservées dans le registre « sans différence » pour éviter de les refaire.
 
 La sonde v1.09 inspecte les structures optiques déjà montées sous les entrées immédiates de /mnt : présence de VIDEO_TS ou BDMV, signatures des fichiers IFO, index.bdmv, MovieObject.bdmv et des playlists MPLS. Elle lit seulement 16 octets d’en-tête par fichier, au maximum 64 IFO et 128 playlists; elle ne relit pas les secteurs bruts, ne consigne pas de contenu, ne lance pas BD-J et n’évalue pas les menus VLC. Les TitleID restent GHPR00001 (OFF) et GHPR00002 (ON). La paire doit être compilée et validée; les résultats sur console seront ajoutés seulement après exécution réelle des deux modes.
 
@@ -64,6 +64,17 @@ La sonde v1.09 inspecte les structures optiques déjà montées sous les entrée
 | TCP/80 | <code>bind()</code> retourne <code>EACCES</code> | <code>bind()</code> réussit | Socket TCP IPv4 et bind port 80. Cela ne valide pas tous les ports bas ni un serveur complet. |
 | Bind mDNS UDP/5353 | Bind direct <code>EACCES</code> ; port éphémère, multicast et requête fonctionnent | Bind direct sur <code>0.0.0.0:5353</code> réussi | <code>AF_INET/SOCK_DGRAM</code>, <code>SO_REUSEADDR</code>, <code>SO_REUSEPORT</code>, puis <code>IP_ADD_MEMBERSHIP</code> à <code>224.0.0.251</code>. Une réponse DNS valide est arrivée dans les deux modes : la différence établie est le bind direct. |
 | Lecteur optique brut | <code>/dev/cd0</code> absent (<code>ENOENT</code>) | Blocs de 2048 octets lus ; ancre UDF valide au LBA 256, descripteurs au LBA 32 | <code>open("/dev/cd0", O_RDONLY)</code>, puis <code>pread(fd, buf, 2048, lba * 2048)</code>. Ne prouve pas la lecture d’un film, d’un menu DVD ou Blu-ray. |
+
+## 🟦 Opérations testées sans différence observée
+
+Ces opérations ont été exécutées dans les deux modes avec les Title ID et la sonde indiqués. Le résultat identique est consigné pour éviter de refaire le même essai. Il ne prouve rien au-delà de cette opération et de cette configuration.
+
+| Sonde et Title ID | Opération | Résultat OFF et ON | Limite |
+|---|---|---|---|
+| v1.08 · GHPR00001 / GHPR00002 | `sysctlbyname` sur `kern.ostype`, `kern.osrelease`, `hw.ncpu`, `hw.pagesize` | Les quatre appels réussissent; longueurs renvoyées 8, 14, 4 et 4 octets | Valeurs non consignées; seules ces quatre clés ont été testées. |
+| v1.08 · GHPR00001 / GHPR00002 | Créer puis fermer un socket brut ICMP et un socket de route | Création et fermeture réussies pour les deux types | Aucun paquet envoyé ou reçu; cela ne valide aucun échange réseau. |
+| v1.08 · GHPR00001 / GHPR00002 | `mmap` RWX, puis `mmap` RW et `mprotect` vers RX | Toutes les allocations, transitions et libérations réussissent | Aucun octet écrit et aucun code exécuté; cela ne teste pas un JIT. |
+| v1.08 · GHPR00001 / GHPR00002 | Ouverture en lecture seule de `/dev/sflash1`, `/dev/sflash2`, `/dev/uhid0`, `/dev/uhid1`, `/dev/icc` | Tous les chemins retournent `ENOENT` dans les deux modes | Absence constatée dans cette configuration; aucune fonction de ces périphériques n’a été testée. |
 
 ## 🟡 Nœuds visibles, fonction complète à vérifier
 
@@ -134,4 +145,4 @@ Ces capacités sont des pistes, pas des résultats. Comparer la même opération
 
 ## 🔄 Règle de mise à jour
 
-Ajouter une capacité à **Différences mesurées** uniquement si la même opération a été tentée en OFF et ON et que les retours montrent une différence. Garder les idées non testées dans **Pistes non exhaustives**. Ne pas documenter comme capacité un résultat identique entre les modes.
+Inscrire chaque opération exécutée dans le registre correspondant : différence mesurée, résultat identique ou résultat incomplet. Garder les essais identiques dans **Opérations testées sans différence observée** et ne pas les refaire, sauf changement explicite de firmware, modèle, Title ID, opération ou conditions. Ajouter une capacité à **Différences mesurées** uniquement si la même opération a été tentée en OFF et ON et que les retours diffèrent. Garder les idées non testées dans **Pistes non exhaustives**.
