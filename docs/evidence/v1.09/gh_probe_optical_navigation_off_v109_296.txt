@@ -1,0 +1,6 @@
+probe=goldhen_privilege_off version=01.09 build=ed41ed211326 tree=dirty pid=296
+scope=mounted_dvd_bluray_structure_read_only raw_sector_read=no disc_content_logged=no bdj_started=no
+mount_scan path=/mnt rc=-1 errno=2
+summary roots=0 dvd_roots=0 bd_roots=0 dvd_ifo_valid=0 dvd_ifo_invalid=0 bd_fixed_valid=0 bd_fixed_invalid=0 mpls_seen=0 mpls_valid=0 mpls_invalid=0
+limitation=filesystem_structure_only; does_not_prove_vlc_navigation_or_menu_playback
+report_path=/data/gh_probe_optical_navigation_off_v109_296.txt
