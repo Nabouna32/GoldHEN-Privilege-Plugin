@@ -36,19 +36,20 @@ flowchart TD
 
 ## 🗂️ Provenance des mesures conservées
 
-Les rapports bruts ont été retirés de l’arbre courant après leur synthèse. Ils restent consultables dans l’historique Git aux commits suivants; les versions indiquées correspondent aux PKG lancés sur la console.
+Les rapports bruts v1.04 à v1.06 ont été retirés de l’arbre courant après leur synthèse et restent consultables dans l’historique Git. Les rapports v1.08 sont conservés dans docs/evidence/v1.08; les Title ID et le commit de build sont indiqués ci-dessous.
 
 | Sonde | Commit source du rapport archivé | Fichiers d’origine | Portée retenue |
 |---|---|---|---|
 | v1.04 | [52485c7](https://github.com/Nabouna32/GoldHEN-Privilege-Plugin/commit/52485c7770ca2562ce19e322d623dc562cb4589a) | `docs/evidence/2027-01-01-privileges-off-v104.log`, `...on-v104.log` | Identité, USB, chemins système, températures `/dev/sbi`, TCP/80, mDNS/5353, sockets, modules et lecteur optique. Source principale des résultats historiques détaillés. |
 | v1.05 | [84d9b89](https://github.com/Nabouna32/GoldHEN-Privilege-Plugin/commit/84d9b89b0c37f819b867256a700169ad23f9acf0) | `docs/evidence/2027-01-01-privileges-off-v105.log`, `...on-v105.log` | Confirmation mDNS et SSDP; contrôles optiques/chemins. Les résultats `fstatat` et Bluetooth n’étaient pas concluants. |
 | v1.06 | [b479a4d](https://github.com/Nabouna32/GoldHEN-Privilege-Plugin/commit/b479a4dff71f22c5e8783d78f0fe32b0b4dbb536) | `docs/evidence/2027-01-01-privileges-off-v106.log`, `...on-v106.log` | Confirmation mDNS, SSDP, lecture UDF sur `/dev/cd0` et visibilité de `/user/app`. Base du bilan actuel. |
+| v1.08 | [249f223](https://github.com/Nabouna32/GoldHEN-Privilege-Plugin/commit/249f2234e218c82d03f0ed3117a2c1ae056dc8ef) | [rapport OFF](evidence/v1.08/gh_probe_surface_off_v108_288.txt), [rapport ON](evidence/v1.08/gh_probe_surface_on_v108_292.txt) | Title ID GHPR00001 / GHPR00002. Sysctl, sockets bruts et permissions mémoire identiques; seul `/dev/sflash0` s’ouvre en ON. |
 
 Les premiers fichiers de `#3` ne servent pas à conclure OFF contre ON : certaines exécutions dites OFF avaient le plugin chargé par défaut ou donnaient des identités incohérentes. Ils restent dans l’historique pour la traçabilité, mais ne sont pas une preuve comparative fiable.
 
 La sonde v1.07 regroupe les questions encore ouvertes dans une paire de PKG : bind TCP/UDP 53 et 443, lecture seule du premier secteur de `/dev/da0`, chargement d’un PRX témoin minimal, puis résolution et appel d’un export témoin par `sceKernelDlsym`. Le module n’a aucun effet de bord. Elle ne répète pas les essais déjà établis ci-dessus. Chaque rapport inclut la version, le commit, l’état de l’arbre source (`tree=clean`, `dirty` ou `unknown`) et l’identité du processus. Le build marque `dirty` si des sources suivies ou non suivies dans `Makefile`, `assets/`, `probes/` ou `scripts/build-probes.sh` diffèrent du commit. Les PKG sont compilés et validés, mais ces nouveaux essais attendent encore le lancement console.
 
-La sonde v1.08 est distincte : elle explore uniquement des zones encore absentes des mesures et de la paire v1.07 en attente. Elle demande quatre lectures sysctl allowlistées sans consigner leur valeur, ouvre/ferme des sockets ICMP bruts et route sans échange réseau, teste des permissions de pages mémoire sans écrire ni exécuter de code, puis ouvre/ferme en lecture seule quelques nœuds sans lire leur contenu ni appeler d’IOCTL. La paire v1.08 est construite et validée localement; les résultats console sont en attente.
+La paire v1.08 a été lancée avec les Title ID GHPR00001 (OFF) et GHPR00002 (ON). Les quatre sysctl allowlistés, l’ouverture/fermeture des sockets ICMP bruts et route, et les opérations mmap/mprotect ont les mêmes retours dans les deux modes. Les nœuds `/dev/sflash1`, `/dev/sflash2`, `/dev/uhid0`, `/dev/uhid1` et `/dev/icc` sont absents dans les deux modes. Seul `/dev/sflash0` diffère : absent en OFF (`ENOENT`), ouvert puis fermé en lecture seule en ON. Cela prouve uniquement que ce nœud peut être ouvert dans cette configuration; aucun contenu ni IOCTL n’a été testé.
 
 La sonde v1.09 inspecte les structures optiques déjà montées sous les entrées immédiates de /mnt : présence de VIDEO_TS ou BDMV, signatures des fichiers IFO, index.bdmv, MovieObject.bdmv et des playlists MPLS. Elle lit seulement 16 octets d’en-tête par fichier, au maximum 64 IFO et 128 playlists; elle ne relit pas les secteurs bruts, ne consigne pas de contenu, ne lance pas BD-J et n’évalue pas les menus VLC. Les TitleID restent GHPR00001 (OFF) et GHPR00002 (ON). La paire doit être compilée et validée; les résultats sur console seront ajoutés seulement après exécution réelle des deux modes.
 
@@ -71,6 +72,7 @@ La sonde v1.09 inspecte les structures optiques déjà montées sous les entrée
 | <code>/dev/icc_fan</code> | <code>stat</code>, <code>access</code> et ouverture réussis ; absent en OFF | Aucun IOCTL ni réglage du ventilateur testé. |
 | <code>/dev/wlanbt</code> | Visible et ouvert ; absent en OFF | Aucun appairage, échange Bluetooth ou HID testé. |
 | <code>/dev/da0</code> | Ouvert en lecture seule ; absent en OFF | Aucun secteur lu. Ne prouve pas l’accès aux partitions internes, NOR ou NVS. |
+| <code>/dev/sflash0</code> | Absent en OFF (<code>ENOENT</code>); ouvert puis fermé en lecture seule en ON | Aucun contenu lu ni IOCTL appelé; l’ouverture seule ne prouve pas la lecture de la mémoire flash. |
 
 ## 🌡️ Exemple : températures via <code>/dev/sbi</code>
 
