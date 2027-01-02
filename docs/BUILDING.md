@@ -1,3 +1,5 @@
+> Version : 1.09 | Dernière mise à jour : 2027-01-02 09:17 (Europe/Paris)
+
 # 🧰 Compiler et récupérer le plugin
 
 Ce guide décrit le build local, la compilation automatisée et la récupération du <code>.prx</code> final. La compilation ne valide pas le fonctionnement sur console.
@@ -39,7 +41,7 @@ Le fichier à utiliser avec le Plugin Loader est le **PRX final**. L’ELF et l�
 
 ## 🧪 Construire les sondes comparatives
 
-Les sondes OFF/ON sont des PKG séparés. Le build v1.08 vérifie seulement les opérations listées dans le [catalogue](privilege-access-evidence.md); il ne reproduit pas les tests v1.04–v1.06 ni les essais v1.07 encore en attente.
+Les sondes OFF/ON sont des PKG séparés. make probes reconstruit la paire v1.08 historique. La commande make probes-v109 construit la paire optique v1.09, avec la même sonde dans les deux PKG et les TitleID GHPR00001 (OFF) et GHPR00002 (ON).
 
 ### 🧩 Prérequis
 
@@ -58,7 +60,7 @@ export CREATE_FSELF="/path/to/create-fself"
 make probes
 ~~~
 
-Le script produit les deux PKG et les valide avec PkgTool dans des dossiers uniques sous build/ et bin/. Il refuse d’écraser un dossier existant. Les variables PROBE_BUILD_DIR et PROBE_OUTPUT_DIR permettent de choisir d’autres chemins. La compilation et la validation du PKG ne remplacent pas un essai réel sur PS4; la CI ne lance pas ces sondes.
+Le script produit les deux PKG et les valide avec PkgTool dans des dossiers uniques sous build/ et bin/. Il refuse d’écraser un dossier existant. Les variables PROBE_BUILD_DIR et PROBE_OUTPUT_DIR permettent de choisir d’autres chemins. La compilation et la validation du PKG ne remplacent pas un essai réel sur PS4; la CI ne lance pas ces sondes. La v1.09 inspecte uniquement les structures montées VIDEO_TS et BDMV, lit au plus 16 octets d’en-tête par fichier IFO/MPLS retenu, et ne lit pas les secteurs bruts. Elle ne lance pas BD-J et ne prouve pas la navigation/menu dans VLC.
 
 ## 🤖 CI GitHub-hosted
 

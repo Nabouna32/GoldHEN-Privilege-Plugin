@@ -2,9 +2,16 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+PROBE_SERIES="${PROBE_SERIES:-108}"
+PROBE_VERSION="${PROBE_VERSION:-01.08}"
+PROBE_SOURCE="${PROBE_SOURCE:-probe_privilege_surface.c}"
+PROBE_KEY="${PROBE_KEY:-privilege}"
+PROBE_REPORT_PREFIX="${PROBE_REPORT_PREFIX:-surface}"
+PROBE_LABEL_OFF="${PROBE_LABEL_OFF:-GHPRPLAIN0800000}"
+PROBE_LABEL_ON="${PROBE_LABEL_ON:-GHPRSDK080000000}"
 RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-${RANDOM}"
-BUILD_DIR="${PROBE_BUILD_DIR:-$ROOT_DIR/build/goldhen-probes-v108/$RUN_ID}"
-OUTPUT_DIR="${PROBE_OUTPUT_DIR:-$ROOT_DIR/bin/goldhen-probes-v108/$RUN_ID}"
+BUILD_DIR="${PROBE_BUILD_DIR:-$ROOT_DIR/build/goldhen-probes-v$PROBE_SERIES/$RUN_ID}"
+OUTPUT_DIR="${PROBE_OUTPUT_DIR:-$ROOT_DIR/bin/goldhen-probes-v$PROBE_SERIES/$RUN_ID}"
 PS4_KIT_SDK="${PS4_KIT_SDK:-${SDK:-${OO_PS4_TOOLCHAIN:-}}}"
 PS4_KIT_SOURCE="${PS4_KIT_SOURCE:-}"
 OPENORBIS="${OPENORBIS:-}"
@@ -93,12 +100,12 @@ build_one() {
         "-DPROBE_TREE_STATE=\"$build_state\"" \
         "-DPROBE_REPORT_PATH=\"$report\"" \
         "-DPROBE_FALLBACK_REPORT_PATH=\"$fallback_report\"" \
-        "$ROOT_DIR/probes/probe_privilege_surface.c" -o "$elf"
+        "$ROOT_DIR/probes/$PROBE_SOURCE" -o "$elf"
     "$CREATE_FSELF" -in="$elf" -out="$BUILD_DIR/$mode/probe.oelf" \
         -eboot="$stage/eboot.bin" -paid=0x3800000000000011
     cp "$ROOT_DIR/assets/icon0.png" "$stage/sce_sys/icon0.png"
     OPENORBIS="$OPENORBIS" PKGTOOL="$PKGTOOL" GP4_FILES_MODE=1 \
-        bash "$PS4_KIT_SOURCE/scripts/make-pkg.sh" "$stage" "$title_id" "$title" 01.08 "$label" "$OUTPUT_DIR/packages"
+        bash "$PS4_KIT_SOURCE/scripts/make-pkg.sh" "$stage" "$title_id" "$title" "$PROBE_VERSION" "$label" "$OUTPUT_DIR/packages"
     "$PKGTOOL" pkg_validate "$package" >/dev/null
     printf 'Built and validated probe: %s\n' "$package"
 }
@@ -106,5 +113,5 @@ build_one() {
 [[ ! -e "$BUILD_DIR" && ! -e "$OUTPUT_DIR" ]] || die "refusing to overwrite an existing probe build; choose new PROBE_BUILD_DIR and PROBE_OUTPUT_DIR"
 mkdir -p "$BUILD_DIR" "$OUTPUT_DIR/packages"
 prepare_runtime_sdk
-build_one off GHPR00001 "GoldHEN Probe Privileges Off" GHPRPLAIN0800000 /data/gh_probe_surface_off_v108 /savedata0/gh_probe_surface_off_v108
-build_one on GHPR00002 "GoldHEN Probe Privileges On" GHPRSDK080000000 /data/gh_probe_surface_on_v108 /savedata0/gh_probe_surface_on_v108
+build_one off GHPR00001 "GoldHEN Probe Privileges Off" "$PROBE_LABEL_OFF" "/data/gh_probe_${PROBE_REPORT_PREFIX}_off_v$PROBE_SERIES" "/savedata0/gh_probe_${PROBE_REPORT_PREFIX}_off_v$PROBE_SERIES"
+build_one on GHPR00002 "GoldHEN Probe Privileges On" "$PROBE_LABEL_ON" "/data/gh_probe_${PROBE_REPORT_PREFIX}_on_v$PROBE_SERIES" "/savedata0/gh_probe_${PROBE_REPORT_PREFIX}_on_v$PROBE_SERIES"
