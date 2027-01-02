@@ -1,4 +1,4 @@
-> Version : 1.09 | Dernière mise à jour : 2027-01-02 09:17 (Europe/Paris)
+> Version : 1.10 | Dernière mise à jour : 2027-01-02 09:47 (Europe/Paris)
 
 # 🔎 Accès testés avec les privilèges GoldHEN
 
@@ -44,6 +44,7 @@ Les rapports bruts v1.04 à v1.06 ont été retirés de l’arbre courant après
 | v1.05 | [84d9b89](https://github.com/Nabouna32/GoldHEN-Privilege-Plugin/commit/84d9b89b0c37f819b867256a700169ad23f9acf0) | `docs/evidence/2027-01-01-privileges-off-v105.log`, `...on-v105.log` | Confirmation mDNS et SSDP; contrôles optiques/chemins. Les résultats `fstatat` et Bluetooth n’étaient pas concluants. |
 | v1.06 | [b479a4d](https://github.com/Nabouna32/GoldHEN-Privilege-Plugin/commit/b479a4dff71f22c5e8783d78f0fe32b0b4dbb536) | `docs/evidence/2027-01-01-privileges-off-v106.log`, `...on-v106.log` | Confirmation mDNS, SSDP, lecture UDF sur `/dev/cd0` et visibilité de `/user/app`. Base du bilan actuel. |
 | v1.08 | [249f223](https://github.com/Nabouna32/GoldHEN-Privilege-Plugin/commit/249f2234e218c82d03f0ed3117a2c1ae056dc8ef) | [rapport OFF](evidence/v1.08/gh_probe_surface_off_v108_288.txt), [rapport ON](evidence/v1.08/gh_probe_surface_on_v108_292.txt) | Title ID GHPR00001 / GHPR00002. Sysctl, sockets bruts et permissions mémoire identiques; seul `/dev/sflash0` s’ouvre en ON. |
+| v1.09 | Build ed41ed211326, tree=dirty au moment du build; source ensuite fusionnée par la PR #41 | [rapport OFF](evidence/v1.09/gh_probe_optical_navigation_off_v109_296.txt), [rapport ON](evidence/v1.09/gh_probe_optical_navigation_on_v109_300.txt) | Title ID GHPR00001 / GHPR00002; Blu-ray de données indiqué pour l’essai. OFF : /mnt retourne ENOENT. ON : BDMV et deux en-têtes valides; aucune playlist MPLS trouvée. |
 
 Les premiers fichiers de `#3` ne servent pas à conclure OFF contre ON : certaines exécutions dites OFF avaient le plugin chargé par défaut ou donnaient des identités incohérentes. Ils restent dans l’historique pour la traçabilité, mais ne sont pas une preuve comparative fiable.
 
@@ -51,7 +52,7 @@ La sonde v1.07 regroupe les questions encore ouvertes dans une paire de PKG : bi
 
 La paire v1.08 a été lancée avec les Title ID GHPR00001 (OFF) et GHPR00002 (ON). Le seul écart observé est l’ouverture en lecture seule de `/dev/sflash0` en ON; il est décrit ci-dessous. Les opérations aux résultats identiques sont conservées dans le registre « sans différence » pour éviter de les refaire.
 
-La sonde v1.09 inspecte les structures optiques déjà montées sous les entrées immédiates de /mnt : présence de VIDEO_TS ou BDMV, signatures des fichiers IFO, index.bdmv, MovieObject.bdmv et des playlists MPLS. Elle lit seulement 16 octets d’en-tête par fichier, au maximum 64 IFO et 128 playlists; elle ne relit pas les secteurs bruts, ne consigne pas de contenu, ne lance pas BD-J et n’évalue pas les menus VLC. Les TitleID restent GHPR00001 (OFF) et GHPR00002 (ON). La paire doit être compilée et validée; les résultats sur console seront ajoutés seulement après exécution réelle des deux modes.
+La sonde v1.09 inspecte les structures optiques montées sous les entrées immédiates de /mnt, sans relire les secteurs bruts. Le 2027-01-02, avec un Blu-ray de données indiqué pour l’essai, OFF s’arrête sur /mnt (ENOENT). ON trouve un répertoire BDMV; les premiers 16 octets de index.bdmv et MovieObject.bdmv correspondent à leurs signatures. Aucun fichier MPLS reconnu n’est trouvé et aucun VIDEO_TS n’est trouvé en ON. Les rapports complets sont archivés ci-dessus. Cela établit une différence d’accès aux structures montées; cela ne prouve ni lecture d’un film, ni navigation ou menus VLC. Aucun résultat identique sur une opération optique n’est établi : OFF ne peut pas inspecter les mêmes structures et l’absence de MPLS en ON ne peut pas être comparée en OFF.
 
 ## 🟢 Différences mesurées entre les sondes
 
@@ -64,6 +65,7 @@ La sonde v1.09 inspecte les structures optiques déjà montées sous les entrée
 | TCP/80 | <code>bind()</code> retourne <code>EACCES</code> | <code>bind()</code> réussit | Socket TCP IPv4 et bind port 80. Cela ne valide pas tous les ports bas ni un serveur complet. |
 | Bind mDNS UDP/5353 | Bind direct <code>EACCES</code> ; port éphémère, multicast et requête fonctionnent | Bind direct sur <code>0.0.0.0:5353</code> réussi | <code>AF_INET/SOCK_DGRAM</code>, <code>SO_REUSEADDR</code>, <code>SO_REUSEPORT</code>, puis <code>IP_ADD_MEMBERSHIP</code> à <code>224.0.0.251</code>. Une réponse DNS valide est arrivée dans les deux modes : la différence établie est le bind direct. |
 | Lecteur optique brut | <code>/dev/cd0</code> absent (<code>ENOENT</code>) | Blocs de 2048 octets lus ; ancre UDF valide au LBA 256, descripteurs au LBA 32 | <code>open("/dev/cd0", O_RDONLY)</code>, puis <code>pread(fd, buf, 2048, lba * 2048)</code>. Ne prouve pas la lecture d’un film, d’un menu DVD ou Blu-ray. |
+| Structures optiques montées v1.09 | opendir(/mnt) retourne ENOENT; le scan s’arrête | Un root BDMV; signatures INDX et MOBJ valides sur 16 octets; zéro MPLS reconnu | Lecture de structures d’un Blu-ray de données, pas de secteurs bruts. Ne prouve pas la lecture d’un titre ni le fonctionnement d’un menu. |
 
 ## 🟦 Opérations testées sans différence observée
 
@@ -127,7 +129,7 @@ Ces capacités sont des pistes, pas des résultats. Comparer la même opération
 | Domaine | Questions à vérifier | Approche prudente |
 |---|---|---|
 | Stockage/montages | Écriture USB, <code>/user/data</code>, quotas, sauvegardes, trophées, PFS, <code>/mnt/sandbox/pfsmnt</code>, UFS/exFAT, montages SMB/NFS | Commencer par <code>stat</code>, <code>statfs</code> et lecture seule. Canari neuf seulement si un test d’écriture est nécessaire. |
-| Disques/médias | Lecture complète DVD/Blu-ray, secteurs de <code>/dev/da0</code>/<code>/dev/ada0</code>, partitions, NOR/NVS, <code>/dev/sflash*</code> | Lecture seule ; ne jamais écrire dans une partition ou mémoire flash pour une sonde. |
+| Disques/médias | DVD-Video avec VIDEO_TS/IFO; playlists MPLS et contenu STREAM Blu-ray; fonctionnement des menus VLC. La sonde v1.09 a déjà vérifié l’accès BDMV et les signatures index/MovieObject. | Utiliser un média de test fourni par l’utilisateur; lecture seule. Ne pas répéter l’accès brut à /dev/cd0 ni les signatures déjà confirmées. |
 | Fan/ICC/LED/alimentation | IOCTL <code>/dev/icc_fan</code>/<code>/dev/icc</code>, seuil, LED, buzzer, veille, redémarrage, extinction | Inventorier d’abord. Pas de commandes mutatrices ou d’alimentation depuis une sonde automatique. |
 | Réseau | Ports bas, multicast, SSDP, DNS, interfaces/routes, POSIX vs <code>libSceNet</code>, raw ICMP, WoL, SMB/NFS, VPN | Mesurer bind, options et échange séparément. Ouvrir un socket ne prouve pas qu’un protocole fonctionne. |
 | Symboles/PRX | <code>dlsym</code>, <code>sceKernelDlsym</code>, patch <code>sys_dynlib_dlsym</code>, <code>sceKernelLoadStartModule</code>, addons Kodi, dépendances, ABI, Fake-SELF | Tester un export connu puis un PRX témoin minimal. Le chargement de ce plugin par GoldHEN ne prouve pas le chargement d’un addon par une app. |
