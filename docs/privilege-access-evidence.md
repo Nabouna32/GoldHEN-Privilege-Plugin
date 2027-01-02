@@ -1,3 +1,5 @@
+> Version : 1.09 | Dernière mise à jour : 2027-01-02 09:17 (Europe/Paris)
+
 # 🔎 Accès testés avec les privilèges GoldHEN
 
 Ce catalogue rassemble des comparaisons réalisées avec des sondes OFF et ON pour certaines opérations sur une PS4 donnée. Le plugin demande le changement de contexte via GoldHEN; le résultat ne garantit pas que toutes les restrictions du sandbox soient levées.
@@ -47,6 +49,8 @@ Les premiers fichiers de `#3` ne servent pas à conclure OFF contre ON : certain
 La sonde v1.07 regroupe les questions encore ouvertes dans une paire de PKG : bind TCP/UDP 53 et 443, lecture seule du premier secteur de `/dev/da0`, chargement d’un PRX témoin minimal, puis résolution et appel d’un export témoin par `sceKernelDlsym`. Le module n’a aucun effet de bord. Elle ne répète pas les essais déjà établis ci-dessus. Chaque rapport inclut la version, le commit, l’état de l’arbre source (`tree=clean`, `dirty` ou `unknown`) et l’identité du processus. Le build marque `dirty` si des sources suivies ou non suivies dans `Makefile`, `assets/`, `probes/` ou `scripts/build-probes.sh` diffèrent du commit. Les PKG sont compilés et validés, mais ces nouveaux essais attendent encore le lancement console.
 
 La sonde v1.08 est distincte : elle explore uniquement des zones encore absentes des mesures et de la paire v1.07 en attente. Elle demande quatre lectures sysctl allowlistées sans consigner leur valeur, ouvre/ferme des sockets ICMP bruts et route sans échange réseau, teste des permissions de pages mémoire sans écrire ni exécuter de code, puis ouvre/ferme en lecture seule quelques nœuds sans lire leur contenu ni appeler d’IOCTL. La paire v1.08 est construite et validée localement; les résultats console sont en attente.
+
+La sonde v1.09 inspecte les structures optiques déjà montées sous les entrées immédiates de /mnt : présence de VIDEO_TS ou BDMV, signatures des fichiers IFO, index.bdmv, MovieObject.bdmv et des playlists MPLS. Elle lit seulement 16 octets d’en-tête par fichier, au maximum 64 IFO et 128 playlists; elle ne relit pas les secteurs bruts, ne consigne pas de contenu, ne lance pas BD-J et n’évalue pas les menus VLC. Les TitleID restent GHPR00001 (OFF) et GHPR00002 (ON). La paire doit être compilée et validée; les résultats sur console seront ajoutés seulement après exécution réelle des deux modes.
 
 ## 🟢 Différences mesurées entre les sondes
 
